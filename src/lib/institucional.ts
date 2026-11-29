@@ -12,11 +12,15 @@ export interface DocumentoClube {
   arquivo: string | null
   paginas: number | null
   atualizado_em: string | null
+  /** 'institucional' (Sistema Institucional) ou 'leitura' (Materiais de leitura) */
+  grupo?: string
+  /** marca curta no lugar do número (ex.: CL, GC) */
+  sigla?: string | null
 }
 
 export async function carregarDocumentos(): Promise<DocumentoClube[] | null> {
   const { data, error } = await supabase.from('documentos_institucionais')
-    .select('id, ordem, titulo, tipo, para_convidado, arquivo, paginas, atualizado_em').order('ordem')
+    .select('*').order('ordem')
   if (error) return null
   return (data ?? []) as DocumentoClube[]
 }
@@ -28,8 +32,14 @@ export async function linkDoDocumento(arquivo: string): Promise<string> {
   return data.signedUrl
 }
 
-export function nomeDoArquivo(d: { ordem: number; titulo: string }) {
-  return `${String(d.ordem).padStart(2, '0')} - ${d.titulo} - Bereanos.pdf`
+export function marcaDoDocumento(d: { ordem: number; sigla?: string | null }) {
+  return d.sigla || String(d.ordem).padStart(2, '0')
+}
+
+export function nomeDoArquivo(d: { ordem: number; titulo: string; grupo?: string }) {
+  if (d.grupo === 'leitura') return `${d.titulo}${/bereanos/i.test(d.titulo) ? '' : ' - Bereanos'}.pdf`
+  // "Guia de Encontros do Bereanos" não vira "... Bereanos - Bereanos.pdf"
+  return `${String(d.ordem).padStart(2, '0')} - ${d.titulo}${/bereanos/i.test(d.titulo) ? '' : ' - Bereanos'}.pdf`
 }
 
 // ---------- pdf.js, carregado só quando um documento é aberto ----------

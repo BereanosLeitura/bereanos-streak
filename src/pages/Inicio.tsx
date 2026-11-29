@@ -658,9 +658,9 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
                 <p className="text-sm text-dourado">Leitura do ciclo</p>
                 <h2 className="font-serif text-[22px] leading-snug">{livro.titulo}</h2>
                 {livro.autor && <p className="text-sm text-bege/65 mt-0.5">{livro.autor}</p>}
-                <button onClick={() => setVerSobre(true)} aria-label="Sobre o livro: sinopse e autor" title="Sobre o livro"
+                <button onClick={() => setVerSobre(true)} aria-label="Apresentação da leitura: sobre o livro, autor, sinopse, temas e como vamos ler" title="Apresentação da leitura"
                   className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-bege/20 pl-1 pr-2.5 py-0.5 text-xs text-bege/70 hover:text-bege hover:border-bege/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dourado">
-                  <Icone nome="info" className="w-4 h-4 text-dourado" /> Sobre o livro
+                  <Icone nome="info" className="w-4 h-4 text-dourado" /> Apresentação
                 </button>
               </div>
             </div>

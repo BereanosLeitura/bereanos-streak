@@ -5,6 +5,7 @@ import Logo from '../components/Logo'
 import Icone from '../components/Icone'
 import LeitorPdf from '../components/LeitorPdf'
 import { ListaDocumentos } from '../components/DocumentosClube'
+import { nomeDoArquivo } from '../lib/institucional'
 
 // Página do convite: quem recebeu o link cria a própria senha e entra.
 // Nada aqui depende de sessão; quem autoriza é o token, de uso único e com prazo.
@@ -125,7 +126,7 @@ export default function AceitarConvite({ token, onEntrou, onDesistir }: Props) {
             {lendo && (() => {
               const d = docs.find((x) => x.id === lendo)!
               return <LeitorPdf titulo={`${String(d.ordem).padStart(2, '0')} · ${d.titulo}`} subtitulo={d.tipo} url={d.url}
-                nomeArquivo={`${String(d.ordem).padStart(2, '0')} - ${d.titulo} - Bereanos.pdf`} onFechar={() => setLendo(null)} />
+                nomeArquivo={nomeDoArquivo(d)} onFechar={() => setLendo(null)} />
             })()}
 
             <div className="cartao p-5 mt-6 space-y-4">

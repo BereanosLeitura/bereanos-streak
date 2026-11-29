@@ -192,8 +192,8 @@ export default function LivroDetalhe({ perfil, livroId, onVoltar, rotuloVoltar =
                 Ciclo {livro.ciclo_inicio ? `de ${formatarData(livro.ciclo_inicio)} ` : ''}{livro.ciclo_fim ? `até ${formatarData(livro.ciclo_fim)}` : ''}
               </p>
             )}
-            <button onClick={() => setVerSobre(true)} className="mt-2 inline-flex items-center gap-1.5 text-xs botao-texto" aria-label="Sobre o livro: sinopse e autor">
-              <Icone nome="info" className="w-4 h-4" /> Sobre o livro
+            <button onClick={() => setVerSobre(true)} className="mt-2 inline-flex items-center gap-1.5 text-xs botao-texto" aria-label="Apresentação da leitura">
+              <Icone nome="info" className="w-4 h-4" /> Apresentação da leitura
             </button>
             {verSobre && <SobreLivro livro={livro} admin={perfil.role === 'admin'} onFechar={() => setVerSobre(false)} />}
           </div>

@@ -2,28 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAviso } from './Toast'
 import LeitorPdf from './LeitorPdf'
-import { abrirPdf, carregarDocumentos, linkDoDocumento, nomeDoArquivo, type DocumentoClube } from '../lib/institucional'
+import { abrirPdf, carregarDocumentos, linkDoDocumento, marcaDoDocumento, nomeDoArquivo, type DocumentoClube } from '../lib/institucional'
 
 // Lista dos documentos do clube (Sistema Institucional).
 // No Perfil: abre o leitor. No Painel do admin: também envia e troca o PDF.
 
 interface Aberto { titulo: string; subtitulo: string; url: string | (() => Promise<string>); nome: string }
 
-function Numero({ n }: { n: number }) {
+function Numero({ marca }: { marca: string }) {
   return (
     <span className="w-9 h-11 shrink-0 flex items-center justify-center border border-dourado bg-folha dark:bg-noite text-[12px] font-semibold tabular text-dourado-escuro dark:text-dourado">
-      {String(n).padStart(2, '0')}
+      {marca}
     </span>
   )
 }
 
-export function ListaDocumentos({ docs, onAbrir, extra }: { docs: { id: string; ordem: number; titulo: string; tipo: string; paginas: number | null; disponivel: boolean }[]; onAbrir: (id: string) => void; extra?: (id: string) => React.ReactNode }) {
+export function ListaDocumentos({ docs, onAbrir, extra }: { docs: { id: string; ordem: number; sigla?: string | null; titulo: string; tipo: string; paginas: number | null; disponivel: boolean }[]; onAbrir: (id: string) => void; extra?: (id: string) => React.ReactNode }) {
   return (
     <ul className="divide-y divide-marinho/[0.07] dark:divide-bege/[0.08]">
       {docs.map((d) => (
         <li key={d.id} className="flex items-center gap-3 py-2.5">
           <button onClick={() => d.disponivel && onAbrir(d.id)} disabled={!d.disponivel} className="flex items-center gap-3 flex-1 min-w-0 text-left disabled:cursor-default">
-            <Numero n={d.ordem} />
+            <Numero marca={marcaDoDocumento(d)} />
             <span className="min-w-0">
               <span className={`block text-[15px] leading-snug ${d.disponivel ? 'text-marinho dark:text-bege' : 'text-texto/50 dark:text-bege/45'}`}>{d.titulo}</span>
               <span className="block text-xs text-texto/65 dark:text-bege/55">{d.tipo}{d.disponivel ? (d.paginas ? ` · ${d.paginas} ${d.paginas === 1 ? 'página' : 'páginas'}` : '') : ' · em breve'}</span>
@@ -49,18 +49,24 @@ export default function DocumentosClube({ admin }: { admin: boolean }) {
   function abrir(id: string) {
     const d = docs!.find((x) => x.id === id)
     if (!d?.arquivo) return
-    setAberto({ titulo: `${String(d.ordem).padStart(2, '0')} · ${d.titulo}`, subtitulo: d.tipo, url: () => linkDoDocumento(d.arquivo!), nome: nomeDoArquivo(d) })
+    setAberto({ titulo: d.grupo === 'leitura' ? d.titulo : `${marcaDoDocumento(d)} · ${d.titulo}`, subtitulo: d.tipo, url: () => linkDoDocumento(d.arquivo!), nome: nomeDoArquivo(d) })
   }
+  const leitura = docs.filter((d) => d.grupo === 'leitura' && (d.arquivo || admin))
+  const institucional = docs.filter((d) => (d.grupo ?? 'institucional') !== 'leitura')
 
   return (
     <section className="cartao p-5 mt-6">
-      <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-dourado-escuro dark:text-dourado">Sistema institucional</p>
-      <h2 className="font-serif text-xl text-marinho dark:text-bege mt-0.5">Documentos do clube</h2>
-      <p className="legenda mt-1">Os documentos oficiais do Bereanos, como foram aprovados. Toque para ler ou baixar o PDF.</p>
+      <h2 className="font-serif text-xl text-marinho dark:text-bege">Documentos do clube</h2>
+      <p className="legenda mt-1">Os materiais e os documentos oficiais do Bereanos, como foram feitos. Toque para ler ou baixar o PDF.</p>
       {!algum && admin && <p className="text-xs text-dourado-escuro dark:text-dourado mt-2">Os PDFs ainda não foram enviados. Envie em Painel do admin, aba Clube.</p>}
-      <div className="mt-2">
-        <ListaDocumentos docs={docs.map((d) => ({ ...d, disponivel: !!d.arquivo }))} onAbrir={abrir} />
-      </div>
+      {leitura.length > 0 && (
+        <>
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[.16em] text-dourado-escuro dark:text-dourado">Materiais de leitura</p>
+          <ListaDocumentos docs={leitura.map((d) => ({ ...d, disponivel: !!d.arquivo }))} onAbrir={abrir} />
+        </>
+      )}
+      <p className="mt-4 text-[11px] font-semibold uppercase tracking-[.16em] text-dourado-escuro dark:text-dourado">Sistema institucional</p>
+      <ListaDocumentos docs={institucional.map((d) => ({ ...d, disponivel: !!d.arquivo }))} onAbrir={abrir} />
       {aberto && <LeitorPdf titulo={aberto.titulo} subtitulo={aberto.subtitulo} url={aberto.url} nomeArquivo={aberto.nome} onFechar={() => setAberto(null)} />}
     </section>
   )
@@ -118,7 +124,7 @@ export function GerenciarDocumentos({ adminId }: { adminId: string }) {
           docs={docs.map((d) => ({ ...d, disponivel: !!d.arquivo }))}
           onAbrir={(id) => {
             const d = docs.find((x) => x.id === id)!
-            setAberto({ titulo: `${String(d.ordem).padStart(2, '0')} · ${d.titulo}`, subtitulo: d.tipo, url: () => linkDoDocumento(d.arquivo!), nome: nomeDoArquivo(d) })
+            setAberto({ titulo: d.grupo === 'leitura' ? d.titulo : `${marcaDoDocumento(d)} · ${d.titulo}`, subtitulo: d.tipo, url: () => linkDoDocumento(d.arquivo!), nome: nomeDoArquivo(d) })
           }}
           extra={(id) => {
             const d = docs.find((x) => x.id === id)!

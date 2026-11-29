@@ -39,7 +39,7 @@ export default function LeitorPdf({ titulo, subtitulo, url, nomeArquivo, onFecha
   const link = useRef<string | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const miolo = useRef<HTMLDivElement>(null)
-  const ancora = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
+  const ancora = useRef<{ pagina: number; fx: number; fy: number; px: number; py: number } | null>(null)
   const avisar = useAviso()
   const chaveRetomar = `bereanos-leitor-pagina-${nomeArquivo}`
 
@@ -113,19 +113,23 @@ export default function LeitorPdf({ titulo, subtitulo, url, nomeArquivo, onFecha
     if (Math.abs(z - zoom) < 0.001) return
     const x = px ?? el.clientWidth / 2
     const y = py ?? el.clientHeight / 2
-    // ponto no "papel": desconta a margem que centraliza as páginas
-    const m = miolo.current
-    const ox = m?.offsetLeft ?? 0, oy = m?.offsetTop ?? 0
-    ancora.current = { x: (el.scrollLeft + x - ox - 12) / zoom, y: (el.scrollTop + y - oy - GAP) / zoom, px: x, py: y }
+    // guarda a página sob o ponto e a posição dentro dela (em fração),
+    // para o mesmo trecho continuar sob o dedo depois do zoom
+    const cx = el.scrollLeft + x, cy = el.scrollTop + y
+    const paginas = Array.from(miolo.current?.querySelectorAll<HTMLElement>('[data-pagina]') ?? [])
+    const alvo = paginas.find((p) => cy < p.offsetTop + p.offsetHeight + GAP) ?? paginas[paginas.length - 1]
+    if (alvo) ancora.current = { pagina: Number(alvo.dataset.pagina), fx: (cx - alvo.offsetLeft) / alvo.offsetWidth, fy: (cy - alvo.offsetTop) / alvo.offsetHeight, px: x, py: y }
     setZoom(z)
   }
   useLayoutEffect(() => {
     const el = area.current
     const a = ancora.current
     if (!el || !a) return
-    const m = miolo.current
-    el.scrollLeft = a.x * zoom + (m?.offsetLeft ?? 0) + 12 - a.px
-    el.scrollTop = a.y * zoom + (m?.offsetTop ?? 0) + GAP - a.py
+    const p = miolo.current?.querySelector<HTMLElement>(`[data-pagina="${a.pagina}"]`)
+    if (p) {
+      el.scrollLeft = p.offsetLeft + a.fx * p.offsetWidth - a.px
+      el.scrollTop = p.offsetTop + a.fy * p.offsetHeight - a.py
+    }
     ancora.current = null
   }, [zoom])
 

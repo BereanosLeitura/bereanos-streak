@@ -46,7 +46,7 @@ src/
   lib/          regras e acesso a dados (regras.ts é coberto pelos testes)
   styles/       CSS e tema
 supabase/
-  migrations/   mudanças do banco, em ordem (0001 a 0024); não editar as já aplicadas
+  migrations/   mudanças do banco, em ordem (0001 a 0025); não editar as já aplicadas
   functions/    Edge Function admin-membros
   scripts/      SQL avulso, rodado uma vez (catálogo de conquistas, leituras antes do app)
 tests/          testes das regras (npm test)
@@ -68,7 +68,7 @@ Para conferir antes de o grupo ver, use o `Testar.bat`: ele confere tipos e test
 
 ## Banco de dados (Supabase)
 
-- As migrações de `supabase/migrations` foram aplicadas até a `0023`. A `0024` (Documentos do clube: bucket privado `institucional` e a tabela `documentos_institucionais`) precisa rodar antes de publicar a versão que mostra os documentos. Mudança nova no banco vira um arquivo novo (`0025_...sql`), rodado no SQL Editor **antes** de publicar o app que depende dele. Nunca edite uma migração antiga.
+- As migrações de `supabase/migrations` foram aplicadas até a `0023`. A `0024` (Documentos do clube: bucket privado `institucional` e a tabela `documentos_institucionais`) e a `0025` (Apresentação da leitura por livro e o grupo Materiais de leitura) precisam rodar antes de publicar a versão que as usa. Mudança nova no banco vira um arquivo novo (`0026_...sql`), rodado no SQL Editor **antes** de publicar o app que depende dele. Nunca edite uma migração antiga.
 - Documentos do clube: os PDFs oficiais são enviados e trocados em Painel do admin, aba Clube. O app mostra o PDF original com o pdf.js (carregado do jsDelivr só ao abrir um documento). O convidado vê os documentos marcados "para_convidado" pela ação `convite_documentos` da função `admin-membros`.
 - `supabase/scripts` guarda SQL de uso único, já rodado; fica como registro.
 - A função `supabase/functions/admin-membros` roda no Supabase (Edge Functions). Para atualizar: painel do Supabase, Edge Functions, `admin-membros`, colar o `index.ts` e clicar em Deploy. Ela usa a `service_role key` do servidor, que nunca vai para o app.
