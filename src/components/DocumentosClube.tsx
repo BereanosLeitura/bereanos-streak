@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAviso } from './Toast'
+import Icone from './Icone'
 import LeitorPdf from './LeitorPdf'
 import { abrirPdf, carregarDocumentos, linkDoDocumento, marcaDoDocumento, nomeDoArquivo, type DocumentoClube } from '../lib/institucional'
 
@@ -37,9 +38,15 @@ export function ListaDocumentos({ docs, onAbrir, extra }: { docs: { id: string; 
 }
 
 /** Seção do Perfil. */
+const CHAVE_RECOLHIDO = 'bereanos-documentos-recolhido'
+
 export default function DocumentosClube({ admin }: { admin: boolean }) {
   const [docs, setDocs] = useState<DocumentoClube[] | null>(null)
   const [aberto, setAberto] = useState<Aberto | null>(null)
+  const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_RECOLHIDO) === '1' } catch { return false } })
+  function alternar() {
+    setRecolhido((r) => { try { localStorage.setItem(CHAVE_RECOLHIDO, r ? '0' : '1') } catch { /* ok */ } return !r })
+  }
   useEffect(() => { carregarDocumentos().then(setDocs) }, [])
 
   if (docs === null) return null // tabela ainda não existe ou sem conexão: a seção não aparece
@@ -56,8 +63,18 @@ export default function DocumentosClube({ admin }: { admin: boolean }) {
 
   return (
     <section className="cartao p-5 mt-6">
-      <h2 className="font-serif text-xl text-marinho dark:text-bege">Documentos do clube</h2>
-      <p className="legenda mt-1">Os materiais e os documentos oficiais do Bereanos, como foram feitos. Toque para ler ou baixar o PDF.</p>
+      <button onClick={alternar} aria-expanded={!recolhido} className="w-full flex items-center justify-between gap-3 text-left">
+        <span>
+          <span className="block font-serif text-xl text-marinho dark:text-bege">Documentos do clube</span>
+          <span className="block text-xs text-texto/65 dark:text-bege/55 mt-0.5">{docs.filter((d) => d.arquivo).length} documentos para ler ou baixar</span>
+        </span>
+        <span className="flex items-center gap-1 text-xs font-semibold text-dourado-escuro dark:text-dourado shrink-0">
+          {recolhido ? 'Mostrar' : 'Recolher'}
+          <Icone nome="seta-direita" className={`w-4 h-4 transition-transform ${recolhido ? 'rotate-90' : '-rotate-90'}`} />
+        </span>
+      </button>
+      {!recolhido && <>
+      <p className="legenda mt-2">Os materiais e os documentos oficiais do Bereanos, como foram feitos. Toque para ler ou baixar o PDF.</p>
       {!algum && admin && <p className="text-xs text-dourado-escuro dark:text-dourado mt-2">Os PDFs ainda não foram enviados. Envie em Painel do admin, aba Clube.</p>}
       {leitura.length > 0 && (
         <>
@@ -67,6 +84,8 @@ export default function DocumentosClube({ admin }: { admin: boolean }) {
       )}
       <p className="mt-4 text-[11px] font-semibold uppercase tracking-[.16em] text-dourado-escuro dark:text-dourado">Sistema institucional</p>
       <ListaDocumentos docs={institucional.map((d) => ({ ...d, disponivel: !!d.arquivo }))} onAbrir={abrir} />
+      {admin && <p className="text-xs text-texto/60 dark:text-bege/50 mt-3">Para enviar, trocar ou excluir um PDF: Painel do admin, aba Clube.</p>}
+      </>}
       {aberto && <LeitorPdf titulo={aberto.titulo} subtitulo={aberto.subtitulo} url={aberto.url} nomeArquivo={aberto.nome} onFechar={() => setAberto(null)} />}
     </section>
   )
@@ -77,6 +96,7 @@ export function GerenciarDocumentos({ adminId }: { adminId: string }) {
   const [docs, setDocs] = useState<DocumentoClube[] | null | 'sem-tabela'>(null)
   const [enviando, setEnviando] = useState<string | null>(null)
   const [aberto, setAberto] = useState<Aberto | null>(null)
+  const [confirmando, setConfirmando] = useState<string | null>(null)
   const entrada = useRef<HTMLInputElement>(null)
   const alvo = useRef<string | null>(null)
   const avisar = useAviso()
@@ -111,6 +131,27 @@ export function GerenciarDocumentos({ adminId }: { adminId: string }) {
     setEnviando(null)
   }
 
+  // excluir o PDF: o documento continua na lista, como "em breve"
+  async function excluir(id: string) {
+    if (docs === null || docs === 'sem-tabela') return
+    if (confirmando !== id) {
+      setConfirmando(id)
+      setTimeout(() => setConfirmando((c) => (c === id ? null : c)), 4000)
+      return
+    }
+    setConfirmando(null)
+    const d = docs.find((x) => x.id === id)!
+    if (!d.arquivo) return
+    setEnviando(id)
+    const { error } = await supabase.from('documentos_institucionais')
+      .update({ arquivo: null, paginas: null, atualizado_em: new Date().toISOString(), atualizado_por: adminId }).eq('id', id)
+    if (!error) await supabase.storage.from('institucional').remove([d.arquivo])
+    setEnviando(null)
+    if (error) return avisar('Não foi possível excluir o PDF', 'erro')
+    avisar(`${d.titulo}: PDF excluído`)
+    recarregar()
+  }
+
   if (docs === null) return <div className="esqueleto h-40" />
   if (docs === 'sem-tabela') return <p className="legenda">Falta rodar a atualização 0024 no Supabase para guardar os documentos.</p>
 
@@ -133,8 +174,14 @@ export function GerenciarDocumentos({ adminId }: { adminId: string }) {
                 {d.para_convidado && <span className="text-[10px] font-semibold uppercase tracking-wide text-dourado-escuro dark:text-dourado">convite</span>}
                 <button onClick={() => { alvo.current = id; entrada.current?.click() }} disabled={!!enviando}
                   className="text-xs font-semibold text-dourado-escuro dark:text-dourado disabled:opacity-40">
-                  {enviando === id ? 'Enviando…' : d.arquivo ? 'Trocar PDF' : 'Enviar PDF'}
+                  {enviando === id ? 'Aguarde…' : d.arquivo ? 'Trocar PDF' : 'Enviar PDF'}
                 </button>
+                {d.arquivo && (
+                  <button onClick={() => excluir(id)} disabled={!!enviando}
+                    className={`text-xs font-semibold disabled:opacity-40 ${confirmando === id ? 'text-red-700 dark:text-red-400' : 'text-texto/60 dark:text-bege/55'}`}>
+                    {confirmando === id ? 'Toque de novo para excluir' : 'Excluir PDF'}
+                  </button>
+                )}
               </span>
             )
           }}

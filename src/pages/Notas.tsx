@@ -498,7 +498,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
                 <Icone nome="copiar" className="w-4 h-4" /> Copiar texto
               </button>
               <button onClick={() => setCaderno(true)} className="flex items-center gap-1.5 text-sm font-semibold text-dourado-escuro dark:text-dourado" title="Caderno para imprimir ou salvar em PDF">
-                <Icone nome="baixar" className="w-4 h-4" /> Baixar caderno
+                <Icone nome="baixar" className="w-4 h-4" /> Baixar em PDF
               </button>
             </div>
           </div>
