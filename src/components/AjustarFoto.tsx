@@ -72,6 +72,14 @@ export default function AjustarFoto({ arquivo, onCancelar, onPronto }: Props) {
     setZoom(nz)
     setPos((p) => limite(p, nz))
   }
+  // botões − e +: parte do zoom mais recente (cliques rápidos somam certo)
+  function passoZoom(delta: number) {
+    setZoom((z) => {
+      const nz = Math.max(ZMIN, Math.min(ZMAX, z + delta))
+      setPos((p) => limite(p, nz))
+      return nz
+    })
+  }
   function girar(delta: number) {
     setRot((r) => (r + delta + 360) % 360)
     setPos({ x: 0, y: 0 })
@@ -135,11 +143,11 @@ export default function AjustarFoto({ arquivo, onCancelar, onPronto }: Props) {
         </div>
 
         <div className="flex items-center gap-3 mt-4">
-          <button type="button" onClick={() => mudarZoom(zoom - 0.25)} disabled={zoom <= ZMIN} aria-label="Diminuir o zoom"
+          <button type="button" onClick={() => passoZoom(-0.25)} disabled={zoom <= ZMIN} aria-label="Diminuir o zoom"
             className="w-10 h-10 rounded-full border border-marinho/15 dark:border-bege/20 text-xl text-marinho dark:text-bege disabled:opacity-30">−</button>
           <input type="range" min={ZMIN} max={ZMAX} step={0.01} value={zoom} onChange={(e) => mudarZoom(Number(e.target.value))}
             aria-label="Zoom" className="flex-1 accent-[#B8912F]" />
-          <button type="button" onClick={() => mudarZoom(zoom + 0.25)} disabled={zoom >= ZMAX} aria-label="Aumentar o zoom"
+          <button type="button" onClick={() => passoZoom(0.25)} disabled={zoom >= ZMAX} aria-label="Aumentar o zoom"
             className="w-10 h-10 rounded-full border border-marinho/15 dark:border-bege/20 text-xl text-marinho dark:text-bege disabled:opacity-30">+</button>
         </div>
         <div className="grid grid-cols-3 gap-2 mt-3">
