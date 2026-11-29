@@ -81,8 +81,8 @@ test('dias restantes contam o dia de hoje', () => {
   assert.equal(diasAte(null), null)
 })
 
-test('roteiro do encontro soma 2h30', () => {
-  assert.equal(ROTEIRO_PADRAO.reduce((a, b) => a + b.minutos, 0), 150)
+test('roteiro do encontro soma 2h20', () => {
+  assert.equal(ROTEIRO_PADRAO.reduce((a, b) => a + b.minutos, 0), 140)
 })
 
 test('rede de segurança das animações existe (número e barra não ficam em 0)', () => {

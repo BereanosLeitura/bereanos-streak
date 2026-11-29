@@ -1,3 +1,4 @@
+import DocumentosClube from '../components/DocumentosClube'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatarTempo, tempoManual } from '../lib/tempo'
 import { buscarConclusoes } from '../lib/pendentes'
@@ -272,6 +273,9 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           })}
           {abertas.conquistas && <button onClick={() => alternar('conquistas')} className="botao-texto">Recolher conquistas</button>}
         </section>}
+
+        {/* Documentos do clube (Sistema Institucional) */}
+        <DocumentosClube admin={perfil.role === 'admin'} />
 
         {/* Estante */}
         <section className="mt-8">

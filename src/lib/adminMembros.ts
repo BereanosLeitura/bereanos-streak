@@ -43,7 +43,7 @@ export function mensagemConvite(nome: string, token: string, expiraEm: string): 
  * Chamadas do convite que acontecem antes de existir login. Vão direto na Edge
  * Function com a chave pública do app; quem autoriza é o token do link.
  */
-export async function chamarConvite<T = Record<string, unknown>>(acao: 'convite_info' | 'aceitar', dados: Record<string, unknown>): Promise<T> {
+export async function chamarConvite<T = Record<string, unknown>>(acao: 'convite_info' | 'aceitar' | 'convite_documentos', dados: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('admin-membros', { body: { acao, ...dados } })
   if (error) {
     let msg = 'Não foi possível falar com o servidor. Verifique a conexão.'

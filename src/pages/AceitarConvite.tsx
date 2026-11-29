@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase'
 import { chamarConvite, limparTokenDaUrl } from '../lib/adminMembros'
 import Logo from '../components/Logo'
 import Icone from '../components/Icone'
+import LeitorPdf from '../components/LeitorPdf'
+import { ListaDocumentos } from '../components/DocumentosClube'
 
 // Página do convite: quem recebeu o link cria a própria senha e entra.
 // Nada aqui depende de sessão; quem autoriza é o token, de uso único e com prazo.
@@ -30,6 +32,9 @@ export default function AceitarConvite({ token, onEntrou, onDesistir }: Props) {
   const [vendo, setVendo] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  // Regulamento de Admissão, Art. 16: o convidado lê os documentos antes de decidir
+  const [docs, setDocs] = useState<{ id: string; ordem: number; titulo: string; tipo: string; paginas: number | null; url: string }[]>([])
+  const [lendo, setLendo] = useState<string | null>(null)
 
   useEffect(() => {
     chamarConvite<{ nome: string; email: string }>('convite_info', { token })
@@ -39,6 +44,9 @@ export default function AceitarConvite({ token, onEntrou, onDesistir }: Props) {
         setNomeExibicao(r.nome.split(/\s+/)[0])
       })
       .catch((e) => setEstado({ fase: 'invalido', motivo: e instanceof Error ? e.message : 'Convite inválido' }))
+    chamarConvite<{ documentos: typeof docs }>('convite_documentos', { token })
+      .then((r) => setDocs(r.documentos ?? []))
+      .catch(() => setDocs([]))
   }, [token])
 
   const curta = senha.length > 0 && senha.length < 8
@@ -104,6 +112,21 @@ export default function AceitarConvite({ token, onEntrou, onDesistir }: Props) {
               Este é o espaço onde os Bereanos acompanham juntos a leitura do livro do ciclo.
               Escolha uma senha para entrar.
             </p>
+
+            {docs.length > 0 && (
+              <section className="cartao p-5 mt-6">
+                <h2 className="font-serif text-lg text-marinho dark:text-bege">Antes de decidir, conheça o clube</h2>
+                <p className="legenda mt-1">Estes são os documentos que orientam o Bereanos. Leia com calma; se tiver dúvidas, converse com quem te convidou.</p>
+                <div className="mt-2">
+                  <ListaDocumentos docs={docs.map((d) => ({ ...d, disponivel: true }))} onAbrir={setLendo} />
+                </div>
+              </section>
+            )}
+            {lendo && (() => {
+              const d = docs.find((x) => x.id === lendo)!
+              return <LeitorPdf titulo={`${String(d.ordem).padStart(2, '0')} · ${d.titulo}`} subtitulo={d.tipo} url={d.url}
+                nomeArquivo={`${String(d.ordem).padStart(2, '0')} - ${d.titulo} - Bereanos.pdf`} onFechar={() => setLendo(null)} />
+            })()}
 
             <div className="cartao p-5 mt-6 space-y-4">
               <div>

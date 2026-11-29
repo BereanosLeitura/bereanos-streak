@@ -11,6 +11,7 @@ import { chamarAdmin, mensagemAcesso } from '../lib/adminMembros'
 import { buscarPadraoClube } from '../lib/preferencias'
 import { baixarCsv } from '../lib/exportar'
 import { ROTEIRO_PADRAO } from '../lib/roteiro'
+import { GerenciarDocumentos } from '../components/DocumentosClube'
 import { contar, formatarData, paginasEquivalentes, tempoRelativo } from '../lib/estatisticas'
 import { buscarConclusoes, marcarLeitura } from '../lib/pendentes'
 import { resumoDoCiclo, mensagemDaSemana, type ResumoCiclo } from '../lib/painelAdmin'
@@ -75,7 +76,7 @@ export default function AdminPainel({ adminId, livro, onLivroMudou, onVoltar, on
         </>
       )}
       {aba === 'membros' && <Membros livroId={livro?.id ?? null} adminId={adminId} resumo={resumo} />}
-      {aba === 'clube' && <ConfigClube livro={livro} resumo={resumo} onAbrirIndicacoes={onAbrirIndicacoes} />}
+      {aba === 'clube' && <ConfigClube livro={livro} resumo={resumo} adminId={adminId} onAbrirIndicacoes={onAbrirIndicacoes} />}
     </div>
   )
 }
@@ -557,7 +558,7 @@ function AvisoDaSemana({ livro, resumo }: { livro: LivroAtivo; resumo: ResumoCic
   )
 }
 
-function ConfigClube({ livro, resumo, onAbrirIndicacoes }: { livro: LivroAtivo | null; resumo: ResumoCiclo | null; onAbrirIndicacoes?: () => void }) {
+function ConfigClube({ livro, resumo, adminId, onAbrirIndicacoes }: { livro: LivroAtivo | null; resumo: ResumoCiclo | null; adminId: string; onAbrirIndicacoes?: () => void }) {
   const [padrao, setPadrao] = useState<boolean | null>(null)
   const [baixando, setBaixando] = useState(false)
   const avisar = useAviso()
@@ -601,6 +602,12 @@ function ConfigClube({ livro, resumo, onAbrirIndicacoes }: { livro: LivroAtivo |
   return (
     <div className="max-w-md mx-auto px-5 mt-6 space-y-4">
       {livro && resumo && <AvisoDaSemana livro={livro} resumo={resumo} />}
+
+      <div className="cartao p-5">
+        <h2 className="titulo-secao">Documentos do clube</h2>
+        <p className="legenda mt-1 mb-2">Os PDFs oficiais do Sistema Institucional. Entram como são, sem alteração; para corrigir, troque o arquivo.</p>
+        <GerenciarDocumentos adminId={adminId} />
+      </div>
 
       <div className="cartao p-5">
         <h2 className="titulo-secao">Sequência e conquistas</h2>

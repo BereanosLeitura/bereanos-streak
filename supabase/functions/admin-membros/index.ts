@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     const corpoBruto = await req.json().catch(() => ({}))
 
     // ---- ações públicas do convite (quem foi convidado ainda não tem login) ----
-    if (corpoBruto?.acao === 'convite_info' || corpoBruto?.acao === 'aceitar') {
+    if (corpoBruto?.acao === 'convite_info' || corpoBruto?.acao === 'aceitar' || corpoBruto?.acao === 'convite_documentos') {
       const token = String(corpoBruto.token ?? '')
       if (token.length < 20) return resposta({ erro: 'Convite inválido' }, 400)
       const { data: convite } = await servico.from('convites')
@@ -66,6 +66,20 @@ Deno.serve(async (req) => {
 
       if (corpoBruto.acao === 'convite_info') {
         return resposta({ ok: true, nome: convite!.nome, email: convite!.email })
+      }
+
+      // Regulamento de Admissão, Art. 16: o convidado lê os documentos antes
+      // de decidir. Links temporários (1 hora) só dos marcados para convidado.
+      if (corpoBruto.acao === 'convite_documentos') {
+        const { data: docs } = await servico.from('documentos_institucionais')
+          .select('id, ordem, titulo, tipo, paginas, arquivo')
+          .eq('para_convidado', true).not('arquivo', 'is', null).order('ordem')
+        const lista = []
+        for (const d of docs ?? []) {
+          const { data: link } = await servico.storage.from('institucional').createSignedUrl(d.arquivo!, 3600)
+          if (link?.signedUrl) lista.push({ id: d.id, ordem: d.ordem, titulo: d.titulo, tipo: d.tipo, paginas: d.paginas, url: link.signedUrl })
+        }
+        return resposta({ ok: true, documentos: lista })
       }
 
       const senha = String(corpoBruto.senha ?? '')

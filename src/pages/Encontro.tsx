@@ -7,7 +7,7 @@ import { baixarIcs, linkGoogleAgenda } from '../lib/agenda'
 import type { LivroAtivo } from './Inicio'
 import { ROTEIRO_PADRAO, type Bloco } from '../lib/roteiro'
 
-// Modo Encontro: o roteiro de cerca de 2h30, as perguntas do mural, a presença
+// Modo Encontro: o roteiro (padrão de 2h20), as perguntas do mural, a presença
 // Admin e o anotador do dia editam; todos podem acompanhar.
 
 interface EncontroRow {
@@ -380,7 +380,11 @@ function Roteiro({ blocos, podeEditar, onSalvar, realizado }: { blocos: Bloco[];
             {editando ? (
               <>
                 <input value={b.titulo} onChange={(e) => setLista((l) => l.map((x, k) => (k === i ? { ...x, titulo: e.target.value } : x)))} className="campo py-1.5 text-sm flex-1" aria-label="Nome do bloco" />
-                <input type="number" min={1} max={120} value={b.minutos} onChange={(e) => setLista((l) => l.map((x, k) => (k === i ? { ...x, minutos: Math.max(1, Math.min(120, Number(e.target.value) || 1)) } : x)))} className="campo py-1.5 text-sm w-16 text-center" aria-label="Minutos" />
+                <input type="number" min={1} max={180} value={b.minutos} onChange={(e) => setLista((l) => l.map((x, k) => (k === i ? { ...x, minutos: Math.max(1, Math.min(180, Number(e.target.value) || 1)) } : x)))} className="campo py-1.5 text-sm w-16 text-center" aria-label="Minutos" />
+                <button type="button" onClick={() => setLista((l) => l.filter((_, k) => k !== i))} disabled={lista.length <= 1}
+                  aria-label={`Tirar o bloco ${b.titulo || i + 1}`} className="p-1.5 text-texto/60 dark:text-bege/55 hover:text-red-700 dark:hover:text-red-400 disabled:opacity-30">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
               </>
             ) : (
               <>
@@ -394,10 +398,16 @@ function Roteiro({ blocos, podeEditar, onSalvar, realizado }: { blocos: Bloco[];
       </ol>
       {podeEditar && (
         editando ? (
+          <>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
+            <button type="button" onClick={() => setLista((l) => [...l, { titulo: 'Novo bloco', minutos: 10 }])} className="botao-texto text-sm">+ Adicionar bloco</button>
+            <button type="button" onClick={() => setLista(ROTEIRO_PADRAO)} className="botao-texto text-sm">Usar o roteiro padrão</button>
+          </div>
           <div className="flex gap-2 mt-3">
-            <button onClick={() => { onSalvar(lista); setEditando(false) }} className="botao-primario">Salvar roteiro</button>
+            <button onClick={() => { onSalvar(lista.map((b) => ({ ...b, titulo: b.titulo.trim() || 'Bloco' }))); setEditando(false) }} className="botao-primario">Salvar roteiro</button>
             <button onClick={() => { setLista(blocos); setEditando(false) }} className="botao-secundario">Cancelar</button>
           </div>
+          </>
         ) : <button onClick={() => setEditando(true)} className="botao-texto mt-3">Ajustar blocos e tempos</button>
       )}
       <p className="legenda mt-3">Quem não terminou o livro participa normalmente. O roteiro é um guia, não um relógio.</p>
