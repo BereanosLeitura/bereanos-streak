@@ -1,4 +1,5 @@
 import DocumentosClube from '../components/DocumentosClube'
+import AjustarFoto from '../components/AjustarFoto'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatarTempo, tempoManual } from '../lib/tempo'
 import { buscarConclusoes } from '../lib/pendentes'
@@ -6,7 +7,7 @@ import { terminouLivro } from '../lib/regras'
 import { supabase, buscarTodas, type Perfil as TPerfil } from '../lib/supabase'
 import { useAviso } from '../components/Toast'
 import Avatar from '../components/Avatar'
-import { prepararFoto, useFotos } from '../lib/fotos'
+import { useFotos } from '../lib/fotos'
 import { BarraBrilho } from '../components/BarraBrilho'
 import InstalarApp from '../components/InstalarApp'
 import { GRUPOS_CONQUISTA, ICONE_CONQUISTA } from '../lib/conquistas'
@@ -544,16 +545,24 @@ function Interruptor({ rotulo, legenda, ligado, onMudar }: { rotulo: string; leg
 function FotoDePerfil({ perfil, onMudou }: { perfil: TPerfil; onMudou: (url: string | null) => void }) {
   const [enviando, setEnviando] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [ajustando, setAjustando] = useState<File | null>(null)
   const entrada = useRef<HTMLInputElement>(null)
   const avisar = useAviso()
   const fotos = useFotos()
 
-  async function escolher(arquivo: File | undefined) {
+  // escolheu a imagem: primeiro abre o ajuste (enquadrar, zoom, girar)
+  function escolher(arquivo: File | undefined) {
+    if (entrada.current) entrada.current.value = ''
     if (!arquivo) return
     setMenu(false)
+    if (!arquivo.type.startsWith('image/')) return avisar('Escolha uma imagem', 'erro')
+    setAjustando(arquivo)
+  }
+
+  async function enviar(blob: Blob) {
+    setAjustando(null)
     setEnviando(true)
     try {
-      const blob = await prepararFoto(arquivo)
       const caminho = `${perfil.id}/${crypto.randomUUID()}.jpg`
       const { error } = await supabase.storage.from('avatares').upload(caminho, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
       if (error) throw new Error(/bucket|not found/i.test(error.message) ? 'Falta rodar a atualização 0021 no Supabase.' : error.message)
@@ -600,6 +609,7 @@ function FotoDePerfil({ perfil, onMudou }: { perfil: TPerfil; onMudou: (url: str
         </span>
       </button>
       <input ref={entrada} type="file" accept="image/*" className="hidden" onChange={(e) => escolher(e.target.files?.[0])} />
+      {ajustando && <AjustarFoto arquivo={ajustando} onCancelar={() => setAjustando(null)} onPronto={enviar} />}
       {menu && (
         <div className="absolute left-0 top-[72px] z-20 cartao p-1.5 w-44 shadow-lg animate-subir-suave">
           <button onClick={() => entrada.current?.click()} className="w-full text-left rounded-lg px-3 py-2 text-sm hover:bg-marinho/[0.05] dark:hover:bg-bege/[0.06]">Trocar foto</button>
