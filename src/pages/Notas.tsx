@@ -482,8 +482,8 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
         </div>
 
         {vista === 'minhas' && notas && notas.length > 0 && (
-          <div className="cartao mt-4 p-4 flex items-center gap-4">
-            <dl className="flex gap-3 flex-1">
+          <div className="cartao mt-4 p-4 space-y-4">
+            <dl className="flex justify-between gap-3">
               {(Object.keys(TIPOS) as Tipo[]).map((t) => (
                 <button key={t} type="button" onClick={() => setFiltro(filtro === t ? 'todas' : t)} aria-pressed={filtro === t}
                   title={`Mostrar só ${TIPOS[t].plural.toLowerCase()}`}
@@ -493,7 +493,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
                 </button>
               ))}
             </dl>
-            <div className="flex flex-col items-end gap-2 shrink-0">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
               <button onClick={copiarParaEncontro} className="flex items-center gap-1.5 text-sm font-semibold text-dourado-escuro dark:text-dourado" title="Copia tudo organizado por tipo e página">
                 <Icone nome="copiar" className="w-4 h-4" /> Copiar texto
               </button>

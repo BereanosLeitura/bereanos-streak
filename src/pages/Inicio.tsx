@@ -84,6 +84,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
   const corCapa = useCorDaCapa(usarCorCapa ? livro.capa_url : null)
   const paginaMural = leitura.carregando ? 0 : leitura.paginasLivro >= livro.paginas_totais ? null : leitura.paginasLivro
   const faltamPaginas = Math.max(0, livro.paginas_totais - leitura.paginasLivro)
+  const concluido = !leitura.carregando && faltamPaginas === 0
   const minutosFaltam = faltamPaginas * (perfil.ritmo_leitura_min_por_pagina || 2)
   const [progresso, setProgresso] = useState<ProgressoMembro[] | null>(null)
   const [aniversariantes, setAniversariantes] = useState<{ nome: string; dias: number; data: string }[]>([])
@@ -242,7 +243,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
   async function registrarRapido(pedidas: number) {
     // não passa da última página: +20 com 3 páginas faltando registra 3
     const paginas = Math.min(pedidas, Math.max(0, livro.paginas_totais - leitura.paginasLivro))
-    if (registrando || paginas <= 0) return
+    if (registrando || leitura.carregando || paginas <= 0) return
     setRegistrando(true)
     const r = await criarRegistroLeitura({ membro_id: perfil.id, livro_id: livro.id, origem: 'manual', paginas_lidas: paginas, minutos_lidos: null })
     setRegistrando(false)
@@ -318,10 +319,14 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
         {/* Hoje */}
         <section className="cartao p-5">
           <div className="flex items-center gap-5">
-            <AnelMeta pct={pctHoje} paginas={leitura.paginasHoje} />
+            <AnelMeta pct={concluido ? 1 : pctHoje} paginas={leitura.paginasHoje} />
             <div className="flex-1 min-w-0">
               <h2 className="titulo-secao">Hoje</h2>
-              {editandoMeta ? (
+              {concluido ? (
+                <p className="legenda mt-0.5">
+                  {leitura.paginasHoje > 0 ? `Livro concluído, com ${contar(leitura.paginasHoje, 'página', 'páginas')} hoje.` : 'Livro concluído. Nada pendente para hoje.'}
+                </p>
+              ) : editandoMeta ? (
                 <div className="flex items-center gap-2 mt-2">
                   <button onClick={() => salvarMetaDiaria(meta - 1)} className="w-8 h-8 rounded-full border border-marinho/15 dark:border-bege/20 text-marinho dark:text-bege" aria-label="Diminuir meta">−</button>
                   <span className="font-serif tabular text-xl text-marinho dark:text-bege w-10 text-center">{meta}</span>
@@ -341,7 +346,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
                   Para hoje: até a <span className="font-semibold tabular">página {paginaAlvoHoje}</span>.
                 </p>
               )}
-              {contagem && <p className={`flex items-center gap-1 text-sm mt-2 ${leitura.seq.dias > 0 ? 'text-dourado-escuro dark:text-dourado' : 'text-texto/65 dark:text-bege/55'}`}>
+              {contagem && !(concluido && leitura.seq.dias === 0) && <p className={`flex items-center gap-1 text-sm mt-2 ${leitura.seq.dias > 0 ? 'text-dourado-escuro dark:text-dourado' : 'text-texto/65 dark:text-bege/55'}`}>
                 <Icone nome="chama" className="w-4 h-4" />
                 {leitura.seq.dias === 0
                   ? 'Comece uma sequência hoje'
@@ -353,12 +358,12 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
           </div>
 
           <div className="mt-5">
-            <p className="text-sm text-texto/70 dark:text-bege/60 mb-2">Registro rápido</p>
-            <div className="grid grid-cols-4 gap-2">
+            {!concluido && <p className="text-sm text-texto/70 dark:text-bege/60 mb-2">Registro rápido</p>}
+            {!concluido && <div className="grid grid-cols-4 gap-2">
               {[...new Set([5, 10, 20].map((n) => (faltamPaginas > 0 ? Math.min(n, faltamPaginas) : n)))].map((n) => (
                 <button
                   key={n}
-                  disabled={registrando || faltamPaginas === 0}
+                  disabled={registrando || leitura.carregando}
                   onClick={() => registrarRapido(n)}
                   className="rounded-xl border border-marinho/15 dark:border-bege/15 py-2.5 font-semibold text-marinho dark:text-bege hover:border-dourado hover:bg-dourado/5 disabled:opacity-50 transition-colors"
                 >
@@ -368,7 +373,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
               <button onClick={() => onIr('registrar')} className="rounded-xl border border-marinho/15 dark:border-bege/15 py-2.5 text-sm font-semibold text-dourado-escuro dark:text-dourado hover:border-dourado">
                 Outro
               </button>
-            </div>
+            </div>}
             {!ultimoRapido && !leitura.carregando && leitura.paginasHoje < meta && faltamPaginas > 0 && ![5, 10, 20].includes(Math.min(meta - leitura.paginasHoje, faltamPaginas)) && (
               <button disabled={registrando} onClick={() => registrarRapido(meta - leitura.paginasHoje)}
                 className="w-full mt-2 rounded-xl bg-dourado/10 border border-dourado/30 py-2 text-sm font-semibold text-dourado-escuro dark:text-dourado hover:bg-dourado/15 disabled:opacity-50">
@@ -564,7 +569,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
                   <p className={`texto-nota text-[15px] text-marinho dark:text-bege line-clamp-3 ${n.tipo === 'trecho' ? 'font-serif italic text-[17px]' : ''}`}>
                     {n.tipo === 'pergunta' && <span className="text-dourado-escuro dark:text-dourado font-semibold not-italic">Pergunta: </span>}
                     {n.tipo === 'aplicacao' && <span className="text-dourado-escuro dark:text-dourado font-semibold not-italic">Para aplicar: </span>}
-                    {n.texto}
+                    {n.tipo === 'trecho' ? entreAspas(n.texto) : n.texto}
                   </p>
                   </ProtecaoSpoiler>
                   <p className="text-xs text-texto/65 dark:text-bege/55 mt-1">

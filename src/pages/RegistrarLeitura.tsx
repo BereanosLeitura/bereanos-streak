@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { marcoAtravessado, dataDoRegistro as calcularDataRegistro, type Quando } from '../lib/regras'
+import { marcoAtravessado, paginaSugerida, dataDoRegistro as calcularDataRegistro, type Quando } from '../lib/regras'
 import { buscarPendentes, marcarLeitura, type LivroPendente } from '../lib/pendentes'
 import { apagarRegistroLeitura, criarRegistroLeitura } from '../lib/sync'
 import { supabase, type Perfil } from '../lib/supabase'
@@ -235,7 +235,7 @@ function FormRegistro({ perfil, livro, seletor, pendente, onRegistrado, onAnotar
             id="valor" type="number" inputMode="numeric" min={1} max={soTempo ? 1440 : undefined} value={valor}
             onChange={(e) => { setValor(e.target.value); setErro(null) }}
             className="w-full bg-transparent text-center font-serif tabular text-[64px] leading-none text-marinho dark:text-bege placeholder:text-texto/15 dark:placeholder:text-bege/15 focus:outline-none py-2"
-            placeholder={modo === 'pagina' ? String(jaLidas + 1) : '0'}
+            placeholder={modo === 'pagina' ? String(paginaSugerida(jaLidas, livro.paginas_totais)) : '0'}
           />
           {soTempo && minutosInformados >= 60 && (
             <p className="text-center text-sm text-texto/65 dark:text-bege/55 -mt-1">{formatarTempo(minutosInformados)}</p>

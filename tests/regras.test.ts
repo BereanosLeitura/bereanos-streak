@@ -3,9 +3,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13 } from '../src/lib/regras.ts'
+import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13, paginaSugerida } from '../src/lib/regras.ts'
 import { contar, chaveDia, paginasEquivalentes, paginasPorDia, sequenciaAtual, maiorSequencia, diasAte, diaRelativo, rotulosMeses, gradeSemanas } from '../src/lib/estatisticas.ts'
-import { ROTEIRO_PADRAO } from '../src/lib/roteiro.ts'
+import { ROTEIRO_PADRAO, duracaoDoRoteiro } from '../src/lib/roteiro.ts'
 
 const dia = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return chaveDia(d) }
 
@@ -15,6 +15,18 @@ test('contar concorda singular e plural', () => {
   assert.equal(contar(2.4, 'dia', 'dias'), '2 dias')
   assert.equal(contar(1.2, 'minuto', 'minutos'), '1 minuto')
   assert.equal(contar(1200, 'página', 'páginas'), '1.200 páginas')
+})
+
+test('página sugerida não passa da última do livro', () => {
+  assert.equal(paginaSugerida(0, 208), 1)
+  assert.equal(paginaSugerida(207, 208), 208)
+  assert.equal(paginaSugerida(208, 208), 208)
+})
+
+test('duração do encontro acompanha o roteiro', () => {
+  assert.equal(duracaoDoRoteiro(), 140)
+  assert.equal(duracaoDoRoteiro([]), 140)
+  assert.equal(duracaoDoRoteiro([{ titulo: 'A', minutos: 30 }, { titulo: 'B', minutos: 45 }]), 75)
 })
 
 test('formatarTempo e estimativa', () => {

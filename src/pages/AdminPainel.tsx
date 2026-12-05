@@ -92,11 +92,13 @@ function CicloAtual({ livro, adminId, resumo, onMudou, onAbrirEncontro }: { livr
     const dados = limpar
       ? { encontro_em: null, encontro_local: null }
       : { encontro_em: encontro ? new Date(encontro).toISOString() : null, encontro_local: local.trim() || null }
+    // busca antes de salvar: se falhar, nada muda e não nasce um encontro repetido
+    const { data: atual, error: erroBusca } = await supabase.from('encontros').select('id').eq('livro_id', livro.id).order('data', { ascending: false }).limit(1).maybeSingle()
+    if (erroBusca) return avisar('Não foi possível salvar o encontro', 'erro')
     const { error } = await supabase.from('livros').update(dados).eq('id', livro.id)
     if (error) return avisar('Não foi possível salvar o encontro', 'erro')
     if (!limpar && dados.encontro_em) {
       // mantém o Modo Encontro (roteiro e presença) com a mesma data e local
-      const { data: atual } = await supabase.from('encontros').select('id').eq('livro_id', livro.id).order('data', { ascending: false }).limit(1).maybeSingle()
       if (atual) await supabase.from('encontros').update({ data: dados.encontro_em, local: dados.encontro_local, updated_at: new Date().toISOString() }).eq('id', atual.id)
       else await supabase.from('encontros').insert({ livro_id: livro.id, data: dados.encontro_em, local: dados.encontro_local, roteiro: ROTEIRO_PADRAO })
     }

@@ -5,7 +5,7 @@ import Icone from '../components/Icone'
 import Avatar from '../components/Avatar'
 import { baixarIcs, linkGoogleAgenda } from '../lib/agenda'
 import type { LivroAtivo } from './Inicio'
-import { ROTEIRO_PADRAO, type Bloco } from '../lib/roteiro'
+import { ROTEIRO_PADRAO, duracaoDoRoteiro, type Bloco } from '../lib/roteiro'
 
 // Modo Encontro: o roteiro (padrão de 2h20), as perguntas do mural, a presença
 // Admin e o anotador do dia editam; todos podem acompanhar.
@@ -27,6 +27,7 @@ interface Props {
 
 export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Voltar' }: Props) {
   const [enc, setEnc] = useState<EncontroRow | null | undefined>(undefined)
+  const [falhou, setFalhou] = useState(false)
   const [perguntas, setPerguntas] = useState<Pergunta[]>([])
   const [membros, setMembros] = useState<Membro[]>([])
   const [presentes, setPresentes] = useState<Set<string>>(new Set())
@@ -39,6 +40,16 @@ export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Volt
       supabase.from('anotacoes').select('id, texto, pagina, perfis!anotacoes_membro_id_fkey(nome_exibicao)').eq('livro_id', livro.id).eq('compartilhada', true).eq('tipo', 'pergunta').order('pagina', { ascending: true, nullsFirst: false }),
       supabase.from('perfis').select('id, nome_exibicao').order('nome_exibicao')
     ])
+    // Falha na busca não quer dizer "sem encontro": criar outro aqui esconderia
+    // o roteiro, a pauta e a presença que já existem.
+    setFalhou(!!e.error)
+    if (e.error) {
+      avisar('Não foi possível carregar o encontro. Confira a internet e abra de novo.', 'erro')
+      setEnc((atual) => atual ?? null)
+      if (p.data) setPerguntas(p.data as unknown as Pergunta[])
+      if (m.data) setMembros(m.data as Membro[])
+      return
+    }
     let row = (e.data ?? null) as EncontroRow | null
     // data removida no Painel: um encontro futuro deixa de valer
     if (row && !livro.encontro_em && new Date(row.data).getTime() > Date.now()) row = null
@@ -122,7 +133,7 @@ export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Volt
         <p className="text-sm font-semibold text-dourado-escuro dark:text-dourado mt-4">Encontro do clube</p>
         <h1 className="font-serif text-[28px] leading-tight text-marinho dark:text-bege">{livro.titulo}</h1>
 
-        {!enc && !livro.encontro_em && (
+        {!enc && !falhou && !livro.encontro_em && (
           admin && livro.status === 'concluido'
             ? <RegistrarEncontroPassado livro={livro} adminId={perfil.id} onRegistrado={carregar} />
             : (
@@ -136,7 +147,7 @@ export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Volt
             )
         )}
         {!enc && livro.encontro_em && new Date(livro.encontro_em).getTime() > Date.now() && (() => {
-          const ev = { titulo: `Encontro Bereanos: ${livro.titulo}`, local: livro.encontro_local ?? undefined, descricao: 'Encontro do Clube do Livro Bereanos.', inicio: new Date(livro.encontro_em), duracaoMin: 90 }
+          const ev = { titulo: `Encontro Bereanos: ${livro.titulo}`, local: livro.encontro_local ?? undefined, descricao: 'Encontro do Clube do Livro Bereanos.', inicio: new Date(livro.encontro_em), duracaoMin: duracaoDoRoteiro() }
           return (
             <div className="cartao p-5 mt-4">
               <p className="text-[15px] text-marinho dark:text-bege first-letter:uppercase">{dataEncontro(livro.encontro_em)}{livro.encontro_local ? `, ${livro.encontro_local}` : ''}</p>
@@ -178,7 +189,7 @@ export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Volt
                 <div><dt className="text-xs text-texto/65 dark:text-bege/55">Anotação</dt><dd className="text-marinho dark:text-bege">{membros.find((m) => m.id === enc.anotador_id)?.nome_exibicao ?? 'a definir'}</dd></div>
               </dl>
               {(() => {
-                const ev = { titulo: `Encontro Bereanos: ${livro.titulo}`, local: enc.local ?? undefined, descricao: 'Encontro do Clube do Livro Bereanos.', inicio: new Date(enc.data), duracaoMin: 90 }
+                const ev = { titulo: `Encontro Bereanos: ${livro.titulo}`, local: enc.local ?? undefined, descricao: 'Encontro do Clube do Livro Bereanos.', inicio: new Date(enc.data), duracaoMin: duracaoDoRoteiro(enc.roteiro) }
                 return new Date(enc.data).getTime() > Date.now() ? (
                   <div className="grid grid-cols-2 gap-2 mt-4">
                     <a href={linkGoogleAgenda(ev)} target="_blank" rel="noopener" className="botao-secundario text-center text-sm">Google Agenda</a>

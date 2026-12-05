@@ -10,3 +10,8 @@ export const ROTEIRO_PADRAO: Bloco[] = [
   { titulo: 'Considerações finais', minutos: 20 },
   { titulo: 'Comunhão e encerramento', minutos: 25 }
 ]
+
+/** Duração do encontro em minutos: a soma dos blocos (sem roteiro próprio, vale o padrão). */
+export function duracaoDoRoteiro(blocos?: Bloco[] | null): number {
+  return (blocos?.length ? blocos : ROTEIRO_PADRAO).reduce((s, b) => s + b.minutos, 0)
+}

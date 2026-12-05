@@ -75,6 +75,12 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
     buscarConclusoes({ membroId: perfil.id, livroId: livro.id })
       .then((m) => setMarcadoTerminou(m.get(`${livro.id}:${perfil.id}`) === 'terminou')).catch(() => {})
   }, [livro.id])
+  // quem já terminou abre em "Terminei", não em "Estou lendo" (a escolha feita na tela vale mais)
+  const escolheuModelo = useRef(!!preCarga?.modeloLeitura)
+  const jaTerminou = leitura.pct >= 100 || marcadoTerminou
+  useEffect(() => {
+    if (jaTerminou && !escolheuModelo.current) setModeloLeitura((m) => (m === 'lendo' ? 'terminei' : m))
+  }, [jaTerminou])
   // sem texto vindo de uma anotação, volta o rascunho que ficou na tela
   const [rascunhoInicial] = useState(() => (preCarga?.texto ? null : lerRascunho(livro.id)))
   const [tipo, setTipo] = useState<TipoTexto>(preCarga?.tipo ?? rascunhoInicial?.tipo ?? 'trecho')
@@ -555,7 +561,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
 
   // Modelos que afirmam algo só saem quando é verdade: "Terminei" sem ter
   // terminado, "0 dias seguidos" ou "semana com 0 páginas" não viram imagem.
-  const terminouEste = leitura.pct >= 100 || marcadoTerminou
+  const terminouEste = jaTerminou
   const bloqueio = modo !== 'leitura' ? null
     : modeloLeitura === 'terminei' && !terminouEste ? 'Esse modelo é para quando você terminar o livro.'
     : modeloLeitura === 'constancia' && leitura.seq.dias === 0 ? 'Você ainda não tem dias seguidos. Registre uma leitura hoje para começar.'
@@ -686,7 +692,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
                     ref={ativo ? (el) => { if (el && modeloVisivel.current !== m.id) { modeloVisivel.current = m.id; const lista = el.parentElement; if (lista) lista.scrollLeft = el.offsetLeft - lista.clientWidth / 2 + el.clientWidth / 2 } } : undefined}
                     onClick={() => {
                       if (modo === 'texto') setModeloTexto(m.id as ModeloTexto)
-                      else setModeloLeitura(m.id as ModeloLeitura)
+                      else { escolheuModelo.current = true; setModeloLeitura(m.id as ModeloLeitura) }
                       setLegendaEditada(false)
                     }}
                     aria-pressed={ativo}

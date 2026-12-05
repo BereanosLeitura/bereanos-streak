@@ -3,6 +3,13 @@ import { supabase } from '../lib/supabase'
 import PaginaCentralizada from '../components/PaginaCentralizada'
 import Marca from '../components/Marca'
 
+function mensagemDeErro(error: { name: string; code?: string; status?: number }): string {
+  if (error.name === 'AuthRetryableFetchError') return 'Sem conexão com o servidor. Confira a internet e tente de novo.'
+  if (error.code === 'user_banned') return 'Seu acesso está suspenso. Fale com o admin do clube.'
+  if (error.code === 'invalid_credentials' || (!error.code && error.status === 400)) return 'E-mail ou senha incorretos. Confira e tente de novo.'
+  return 'Não foi possível entrar agora. Espere um pouco e tente de novo.'
+}
+
 export default function Login() {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -19,7 +26,7 @@ export default function Login() {
 
     setCarregando(false)
     if (error) {
-      setErro('E-mail ou senha incorretos. Confira e tente de novo.')
+      setErro(mensagemDeErro(error))
       return
     }
     // App.tsx redireciona sozinho ao detectar sessão ativa (onAuthStateChange)

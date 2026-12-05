@@ -64,6 +64,11 @@ export function terminouLivro(paginasLidas: number, paginasTotais: number, statu
   return status === 'terminou' || (paginasTotais > 0 && paginasLidas >= paginasTotais)
 }
 
+/** Página sugerida ao registrar: a seguinte, sem passar da última do livro. */
+export function paginaSugerida(jaLidas: number, paginasTotais: number): number {
+  return Math.min(jaLidas + 1, paginasTotais)
+}
+
 /** Data local AAAA-MM-DD (nunca em UTC: às 22h em Fortaleza ainda é o mesmo dia). */
 export function dataLocal(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
