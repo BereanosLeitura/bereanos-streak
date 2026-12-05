@@ -102,7 +102,7 @@ export default function CriarAcesso({ onCriado }: { onCriado?: () => void }) {
           <p className="legenda">
             {modo === 'convite'
               ? 'A pessoa abre o link e escolhe a própria senha. O link vale uma vez só e vence no prazo escolhido.'
-              : 'Você manda uma senha temporária e ela troca no primeiro acesso. Use quando o link não for prático.'}
+              : 'Você manda uma senha temporária, que a pessoa troca no primeiro acesso. Use quando o link não for prático.'}
           </p>
 
           <div>
@@ -138,7 +138,7 @@ export default function CriarAcesso({ onCriado }: { onCriado?: () => void }) {
           <div className="cartao p-5 space-y-3 border-dourado/50">
             <p className="font-semibold text-marinho dark:text-bege">Convite pronto para {conviteFeito.nome}</p>
             <p className="text-sm text-texto/70 dark:text-bege/70">
-              Mande no privado, só para ele. Vale uma vez só e vence em {formatarData(conviteFeito.expira_em, { day: 'numeric', month: 'long' })}.
+              Mande no privado, só para essa pessoa. Vale uma vez só e vence em {formatarData(conviteFeito.expira_em, { day: 'numeric', month: 'long' })}.
               O link aparece aqui agora e não dá para vê-lo de novo depois.
             </p>
             <p className="text-sm whitespace-pre-wrap text-texto dark:text-bege bg-marinho/[0.03] dark:bg-bege/[0.04] rounded-lg p-3 select-all">{msgConvite}</p>
@@ -153,7 +153,7 @@ export default function CriarAcesso({ onCriado }: { onCriado?: () => void }) {
         {senhaFeita && (
           <div className="cartao p-5 space-y-3 border-dourado/50">
             <p className="font-semibold text-marinho dark:text-bege">Acesso criado para {senhaFeita.nome}</p>
-            <p className="text-sm text-texto/70 dark:text-bege/70">Mande a mensagem abaixo só para ele, no privado. A senha é temporária: no primeiro acesso ele cria a dele.</p>
+            <p className="text-sm text-texto/70 dark:text-bege/70">Mande a mensagem abaixo no privado, só para essa pessoa. A senha é temporária: no primeiro acesso a pessoa cria a própria.</p>
             <p className="text-sm whitespace-pre-wrap text-texto dark:text-bege bg-marinho/[0.03] dark:bg-bege/[0.04] rounded-lg p-3 select-all">{msgSenha}</p>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={() => copiar(msgSenha)} className="botao-secundario">Copiar</button>

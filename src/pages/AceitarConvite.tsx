@@ -154,13 +154,13 @@ export default function AceitarConvite({ token, onEntrou, onDesistir }: Props) {
                 <div className="relative">
                   <input
                     id="convite-senha" type={vendo ? 'text' : 'password'} value={senha} autoComplete="new-password"
-                    onChange={(e) => setSenha(e.target.value)} className="campo pr-12" placeholder="pelo menos 8 caracteres"
+                    onChange={(e) => setSenha(e.target.value)} className="campo pr-20" placeholder="pelo menos 8 caracteres"
                     aria-invalid={curta || undefined}
                   />
                   <button type="button" onClick={() => setVendo((v) => !v)}
                     aria-label={vendo ? 'Esconder a senha' : 'Mostrar a senha'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-texto/55 dark:text-bege/55">
-                    <Icone nome={vendo ? 'lua' : 'sol'} className="w-4 h-4" />
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1.5 text-xs font-semibold text-dourado-escuro dark:text-dourado">
+                    {vendo ? 'Ocultar' : 'Mostrar'}
                   </button>
                 </div>
                 {curta && <p role="alert" className="text-xs text-red-700 dark:text-red-400 mt-1">Use pelo menos 8 caracteres.</p>}

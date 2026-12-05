@@ -16,6 +16,7 @@ export default function Login() {
   const [erro, setErro] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [esqueci, setEsqueci] = useState(false)
+  const [vendo, setVendo] = useState(false)
 
   async function entrar(e: FormEvent) {
     e.preventDefault()
@@ -54,15 +55,24 @@ export default function Login() {
 
         <div>
           <label className="rotulo" htmlFor="senha">Senha</label>
-          <input
-            id="senha"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            className="campo"
-          />
+          <div className="relative">
+            <input
+              id="senha"
+              type={vendo ? 'text' : 'password'}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              required
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+              className="campo pr-20"
+            />
+            <button type="button" onClick={() => setVendo((v) => !v)} aria-pressed={vendo}
+              className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1.5 text-xs font-semibold text-dourado-escuro dark:text-dourado">
+              {vendo ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </div>
         </div>
 
         {erro && (

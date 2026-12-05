@@ -16,6 +16,10 @@ export default function CompletarPerfil({ userId, onConcluido }: Props) {
   const [nomeExibicao, setNomeExibicao] = useState('')
   const [dataNascimento, setDataNascimento] = useState('')
   const [novaSenha, setNovaSenha] = useState('')
+  const [repetir, setRepetir] = useState('')
+  const [vendo, setVendo] = useState(false)
+  // senha já trocada numa tentativa anterior (o perfil é que falhou): não troca de novo
+  const [senhaFeita, setSenhaFeita] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(false)
 
@@ -42,14 +46,21 @@ export default function CompletarPerfil({ userId, onConcluido }: Props) {
       setErro('A nova senha precisa ter pelo menos 8 caracteres.')
       return
     }
+    if (novaSenha !== repetir) {
+      setErro('As duas senhas não são iguais. Digite de novo.')
+      return
+    }
 
     setCarregando(true)
 
-    const { error: erroSenha } = await supabase.auth.updateUser({ password: novaSenha })
-    if (erroSenha) {
-      setCarregando(false)
-      setErro('Não foi possível trocar a senha: ' + erroSenha.message)
-      return
+    if (senhaFeita !== novaSenha) {
+      const { error: erroSenha } = await supabase.auth.updateUser({ password: novaSenha })
+      if (erroSenha) {
+        setCarregando(false)
+        setErro(motivoSenha(erroSenha.message))
+        return
+      }
+      setSenhaFeita(novaSenha)
     }
 
     const { error: erroPerfil } = await supabase
@@ -65,7 +76,9 @@ export default function CompletarPerfil({ userId, onConcluido }: Props) {
     setCarregando(false)
 
     if (erroPerfil) {
-      setErro('Não foi possível salvar o perfil: ' + erroPerfil.message)
+      setErro(/fetch|network/i.test(erroPerfil.message)
+        ? 'Sua senha nova já vale, mas os dados não foram salvos: parece que a internet caiu. Toque de novo em "Concluir e entrar".'
+        : 'Sua senha nova já vale, mas os dados não foram salvos. Toque de novo em "Concluir e entrar".')
       return
     }
 
@@ -114,14 +127,34 @@ export default function CompletarPerfil({ userId, onConcluido }: Props) {
 
         <div className="pt-3 border-t border-dourado/15">
           <label className="rotulo">Nova senha (substitui a temporária)</label>
-          <input aria-label="Nova senha" autoComplete="new-password"
-            type="password"
+          <div className="relative">
+            <input aria-label="Nova senha" autoComplete="new-password"
+              type={vendo ? 'text' : 'password'}
+              required
+              minLength={8}
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
+              placeholder="pelo menos 8 caracteres"
+              className="campo pr-20"
+            />
+            <button type="button" onClick={() => setVendo((v) => !v)} aria-pressed={vendo}
+              className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1.5 text-xs font-semibold text-dourado-escuro dark:text-dourado">
+              {vendo ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </div>
+          <label className="rotulo mt-3" htmlFor="repetir-senha">Repita a nova senha</label>
+          <input id="repetir-senha" autoComplete="new-password"
+            type={vendo ? 'text' : 'password'}
             required
-            minLength={8}
-            value={novaSenha}
-            onChange={(e) => setNovaSenha(e.target.value)}
+            value={repetir}
+            onChange={(e) => setRepetir(e.target.value)}
+            aria-invalid={(repetir.length >= novaSenha.length && repetir !== novaSenha && repetir !== '') || undefined}
             className="campo"
           />
+          {repetir.length >= novaSenha.length && repetir !== '' && repetir !== novaSenha && (
+            <p className="text-xs text-red-700 dark:text-red-400 mt-1">As duas senhas não são iguais.</p>
+          )}
+          <p className="text-xs text-texto/65 dark:text-bege/55 mt-1.5">É com ela que você vai entrar daqui para a frente.</p>
         </div>
 
         {erro && (
@@ -136,4 +169,13 @@ export default function CompletarPerfil({ userId, onConcluido }: Props) {
       </form>
     </PaginaCentralizada>
   )
+}
+
+// mensagens do Supabase vêm em inglês; traduz as que um membro pode ver
+function motivoSenha(msg: string): string {
+  if (/different/i.test(msg)) return 'A senha nova precisa ser diferente da senha temporária.'
+  if (/weak|pwned|leaked|characters/i.test(msg)) return 'Essa senha é fácil demais de adivinhar. Misture letras e números.'
+  if (/fetch|network/i.test(msg)) return 'Sem conexão com a internet. Confira e toque de novo.'
+  if (/session|jwt|expired/i.test(msg)) return 'Seu acesso expirou. Saia e entre de novo com a senha temporária.'
+  return 'Não foi possível trocar a senha. Tente de novo em instantes.'
 }

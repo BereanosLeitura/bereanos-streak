@@ -17,9 +17,17 @@ export async function chamarAdmin<T = Record<string, unknown>>(acao: string, dad
   return data as T
 }
 
+// Endereço que vai na mensagem para o membro. Na versão de teste da Vercel
+// (endereço com "-git-") manda o app oficial, para ninguém entrar pelo teste.
+const APP_OFICIAL = 'https://bereanos-streak.vercel.app'
+export function enderecoDoApp(): string {
+  if (typeof window === 'undefined') return APP_OFICIAL
+  return window.location.hostname.includes('-git-') ? APP_OFICIAL : window.location.origin
+}
+
 export function mensagemAcesso(nome: string, email: string, senha: string, nova = false): string {
   const quem = nome.trim().split(/\s+/)[0] || 'tudo bem'
-  const link = typeof window !== 'undefined' ? window.location.origin : ''
+  const link = enderecoDoApp()
   return nova
     ? `Oi, ${quem}! Gerei uma senha nova para você entrar no app de leitura dos Bereanos.\n\n${link}\nE-mail: ${email}\nSenha temporária: ${senha}\n\nAo entrar, o app pede para você criar sua própria senha.`
     : `Oi, ${quem}! Seu acesso ao app de leitura dos Bereanos está pronto.\n\n${link}\nE-mail: ${email}\nSenha temporária: ${senha}\n\nNo primeiro acesso você cria sua própria senha e completa seu perfil. Dá para instalar no celular pelo próprio app. Qualquer dúvida, me chama.`
@@ -29,8 +37,7 @@ export function mensagemAcesso(nome: string, email: string, senha: string, nova 
 
 /** Link que o admin manda no privado. O token só existe aqui e no WhatsApp dele. */
 export function linkDoConvite(token: string): string {
-  const base = typeof window !== 'undefined' ? window.location.origin : ''
-  return `${base}/?convite=${encodeURIComponent(token)}`
+  return `${enderecoDoApp()}/?convite=${encodeURIComponent(token)}`
 }
 
 export function mensagemConvite(nome: string, token: string, expiraEm: string): string {

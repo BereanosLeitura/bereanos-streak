@@ -222,7 +222,7 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
         )}
 
         {/* Conquistas */}
-        {contagem && <section className="mt-6">
+        {contagem && catalogo.length > 0 && <section className="mt-6">
           <CabecalhoRecolhivel titulo="Conquistas" detalhe={`${conquistadas} de ${catalogo.length}`} aberto={!!abertas.conquistas} onAlternar={() => alternar('conquistas')} />
           <div className="h-2 rounded-full bg-marinho/[0.07] dark:bg-bege/10 overflow-hidden mb-4">
             <div className="h-full barra-progresso rounded-full transition-all duration-700" style={{ width: `${catalogo.length ? (conquistadas / catalogo.length) * 100 : 0}%` }} />
