@@ -3,12 +3,12 @@
 // oficial (preta ou branca), com a proporção preservada: nunca é redesenhada,
 // recolorida ou esticada.
 
-import { entreAspas, formatarTempo } from './regras'
+import { entreAspas, equilibrarLinhas, formatarTempo } from './regras'
 
 export type Formato = 'story' | 'post' | 'quadrado'
 export type TipoTexto = 'trecho' | 'reflexao' | 'pergunta' | 'aplicacao'
-export type ModeloTexto = 'pergaminho' | 'marinho' | 'caderno' | 'noturno' | 'debate' | 'polaroid' | 'foto' | 'foto-faixa' | 'foto-dividida' | 'foto-moldura' | 'foto-destaque' | 'minimal' | 'capa-livro' | 'editorial' | 'marca-texto' | 'post-it'
-export type ModeloLeitura = 'lendo' | 'progresso' | 'anel' | 'semana' | 'constancia' | 'terminei' | 'foto-leitura' | 'retrospectiva' | 'grupo' | 'capa-destaque' | 'jornada' | 'bilhete' | 'numeros' | 'revista' | 'marcador'
+export type ModeloTexto = 'pergaminho' | 'marinho' | 'caderno' | 'noturno' | 'debate' | 'polaroid' | 'foto' | 'foto-faixa' | 'foto-dividida' | 'foto-moldura' | 'foto-destaque' | 'minimal' | 'capa-livro' | 'editorial' | 'marca-texto' | 'post-it' | 'pagina-livro' | 'versiculo' | 'manuscrito'
+export type ModeloLeitura = 'lendo' | 'progresso' | 'anel' | 'semana' | 'constancia' | 'terminei' | 'foto-leitura' | 'retrospectiva' | 'grupo' | 'capa-destaque' | 'jornada' | 'bilhete' | 'numeros' | 'revista' | 'marcador' | 'comecei' | 'convite' | 'hoje'
 
 export const FORMATOS: Record<Formato, { w: number; h: number; rotulo: string; dica: string }> = {
   story: { w: 1080, h: 1920, rotulo: 'Story', dica: 'Instagram e WhatsApp Status' },
@@ -32,7 +32,10 @@ export const MODELOS_TEXTO: { id: ModeloTexto; nome: string; cores: [string, str
   { id: 'capa-livro', nome: 'Trecho com a capa', cores: ['#2a2f3a', '#B8912F'] },
   { id: 'editorial', nome: 'Editorial', cores: ['#F6F1E3', '#B8912F'] },
   { id: 'marca-texto', nome: 'Marca-texto', cores: ['#FFFCF4', '#E3CF94'] },
-  { id: 'post-it', nome: 'Bilhete colado', cores: ['#1B2A4A', '#F2DC8C'] }
+  { id: 'post-it', nome: 'Bilhete colado', cores: ['#1B2A4A', '#F2DC8C'] },
+  { id: 'pagina-livro', nome: 'Página de livro', cores: ['#FBF7EC', '#8A6D2B'] },
+  { id: 'versiculo', nome: 'Versículo', cores: ['#1B2A4A', '#B8912F'] },
+  { id: 'manuscrito', nome: 'Manuscrito', cores: ['#FFFDF6', '#1F3550'] }
 ]
 
 export const MODELOS_LEITURA: { id: ModeloLeitura; nome: string; cores: [string, string] }[] = [
@@ -50,7 +53,10 @@ export const MODELOS_LEITURA: { id: ModeloLeitura; nome: string; cores: [string,
   { id: 'bilhete', nome: 'Bilhete de leitura', cores: ['#1B2A4A', '#F6F1E3'] },
   { id: 'numeros', nome: 'Em números', cores: ['#141414', '#B8912F'] },
   { id: 'revista', nome: 'Capa de revista', cores: ['#F6F1E3', '#1B2A4A'] },
-  { id: 'marcador', nome: 'Marcador de página', cores: ['#F6F1E3', '#8A2E2E'] }
+  { id: 'marcador', nome: 'Marcador de página', cores: ['#F6F1E3', '#8A2E2E'] },
+  { id: 'comecei', nome: 'Comecei a ler', cores: ['#F6F1E3', '#B8912F'] },
+  { id: 'convite', nome: 'Convite do encontro', cores: ['#1B2A4A', '#B8912F'] },
+  { id: 'hoje', nome: 'Hoje li', cores: ['#FFFCF4', '#B8912F'] }
 ]
 
 
@@ -75,19 +81,25 @@ export const VERSOES: Record<ModeloTexto | ModeloLeitura, string[]> = {
   editorial: ['Bege', 'Marinho', 'Branco'],
   'marca-texto': ['Dourado', 'Azul'],
   'post-it': ['Marinho', 'Preto', 'Bege'],
-  lendo: ['Marinho', 'Preto', 'Bege'],
+  'pagina-livro': ['Papel', 'Sépia'],
+  versiculo: ['Marinho', 'Bege', 'Preto'],
+  manuscrito: ['Pautado', 'Liso'],
+  comecei: ['Bege', 'Marinho'],
+  convite: ['Marinho', 'Bege'],
+  hoje: ['Claro', 'Marinho'],
+  lendo: ['Marinho', 'Preto', 'Bege', 'Cor do livro'],
   progresso: ['Bege', 'Marinho', 'Branco'],
-  anel: ['Marinho', 'Preto'],
+  anel: ['Marinho', 'Preto', 'Cor do livro'],
   semana: ['Claro', 'Marinho', 'Bege'],
-  constancia: ['Preto', 'Marinho'],
+  constancia: ['Preto', 'Marinho', 'Cor do livro'],
   terminei: ['Claro', 'Marinho', 'Bege'],
   'foto-leitura': ['Texto embaixo', 'Faixa marinho', 'Faixa bege'],
-  retrospectiva: ['Marinho', 'Preto'],
+  retrospectiva: ['Marinho', 'Preto', 'Cor do livro'],
   grupo: ['Bege', 'Marinho', 'Branco'],
   'capa-destaque': ['Escuro', 'Claro'],
   jornada: ['Bege', 'Marinho'],
-  bilhete: ['Marinho', 'Bege'],
-  numeros: ['Preto', 'Marinho', 'Bege'],
+  bilhete: ['Marinho', 'Bege', 'Cor do livro'],
+  numeros: ['Preto', 'Marinho', 'Bege', 'Cor do livro'],
   revista: ['Bege', 'Marinho'],
   marcador: ['Bege', 'Marinho']
 }
@@ -109,7 +121,7 @@ export interface AjusteFoto {
 export const AJUSTE_PADRAO: AjusteFoto = { zoom: 1, dx: 0, dy: 0, rot: 0, espelhar: false, modo: 'preencher', fundo: 'desfocado', escurecer: 60, filtro: 'original' }
 
 /** Modelos que dependem da página inteira e não viram adesivo sem fundo. */
-export const SO_COM_FUNDO: ModeloLeitura[] = ['foto-leitura', 'retrospectiva', 'grupo', 'capa-destaque', 'jornada', 'bilhete', 'numeros', 'revista', 'marcador']
+export const SO_COM_FUNDO: ModeloLeitura[] = ['foto-leitura', 'retrospectiva', 'grupo', 'capa-destaque', 'jornada', 'bilhete', 'numeros', 'revista', 'marcador', 'comecei', 'convite', 'hoje']
 
 export interface DadosTexto {
   fonteCartao?: FonteCartao
@@ -123,6 +135,8 @@ export interface DadosTexto {
   parte?: { i: number; n: number } // texto longo dividido em vários cartões
   /** capa do livro, usada no modelo "Trecho com a capa" */
   capa?: HTMLImageElement | null
+  /** referência bíblica, usada no modelo "Versículo" */
+  referencia?: string | null
 }
 
 export interface DadosLeitura {
@@ -143,6 +157,12 @@ export interface DadosLeitura {
   /** adesivo "Estou lendo": capa ao lado do texto em vez de em cima */
   capaLado?: boolean
   semana?: { rotulo: string; paginas: number }[]
+  /** cor da capa (versão "Cor do livro") */
+  corLivro?: string | null
+  /** próximo encontro (modelo "Convite do encontro") */
+  encontro?: { em: string; local: string | null } | null
+  /** leitura de hoje (modelo "Hoje li") */
+  hoje?: { paginas: number; minutos: number; meta: number }
   retro?: {
     paginas: number; dias: number; maiorSequencia: number; minutos: number; anotacoes: number
     sessoes?: number; semContagem?: boolean
@@ -169,14 +189,17 @@ const C = {
 }
 // Fontes que a pessoa pode escolher para o texto dos cartões. A primeira é a
 // do clube; as outras são carregadas do Google Fonts só quando escolhidas.
-export type FonteCartao = 'garamond' | 'cormorant' | 'baskerville' | 'playfair' | 'lora' | 'sans'
+export type FonteCartao = 'garamond' | 'cormorant' | 'baskerville' | 'playfair' | 'lora' | 'crimson' | 'alegreya' | 'sans' | 'manuscrita'
 export const FONTES_CARTAO: { id: FonteCartao; nome: string; css: string; google?: string }[] = [
   { id: 'garamond', nome: 'Garamond', css: '"EB Garamond", Garamond, "Times New Roman", serif' },
   { id: 'cormorant', nome: 'Cormorant', css: '"Cormorant Garamond", Garamond, serif', google: 'Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600' },
   { id: 'baskerville', nome: 'Baskerville', css: '"Libre Baskerville", Baskerville, serif', google: 'Libre+Baskerville:ital,wght@0,400;0,700;1,400' },
   { id: 'playfair', nome: 'Playfair', css: '"Playfair Display", serif', google: 'Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500' },
   { id: 'lora', nome: 'Lora', css: 'Lora, serif', google: 'Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500' },
-  { id: 'sans', nome: 'Moderna', css: '"Source Sans 3", system-ui, sans-serif' }
+  { id: 'crimson', nome: 'Crimson', css: '"Crimson Pro", Garamond, serif', google: 'Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500' },
+  { id: 'alegreya', nome: 'Alegreya', css: 'Alegreya, Garamond, serif', google: 'Alegreya:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500' },
+  { id: 'sans', nome: 'Moderna', css: '"Source Sans 3", system-ui, sans-serif' },
+  { id: 'manuscrita', nome: 'Manuscrita', css: 'Caveat, "Segoe Print", cursive', google: 'Caveat:wght@400;500;600;700' }
 ]
 let SERIFA = FONTES_CARTAO[0].css
 
@@ -285,6 +308,7 @@ export function arquivoParaImagem(arquivo: File): Promise<HTMLImageElement> {
 function quebrar(ctx: CanvasRenderingContext2D, texto: string, larguraMax: number): string[] {
   const linhas: string[] = []
   for (const paragrafo of texto.split(/\n+/)) {
+    const inicio = linhas.length
     const palavras = paragrafo.trim().split(/\s+/).filter(Boolean)
     let linha = ''
     for (const p of palavras) {
@@ -297,6 +321,9 @@ function quebrar(ctx: CanvasRenderingContext2D, texto: string, larguraMax: numbe
       }
     }
     if (linha) linhas.push(linha)
+    // sem palavra sozinha na última linha do parágrafo
+    const doParagrafo = linhas.splice(inicio)
+    linhas.push(...equilibrarLinhas(doParagrafo, (s) => ctx.measureText(s).width, larguraMax))
   }
   return linhas
 }
@@ -343,7 +370,9 @@ function escrever(
 ) {
   ctx.textAlign = alinhar
   ctx.textBaseline = 'alphabetic'
-  linhas.forEach((l, i) => ctx.fillText(l, x, yTopo + i * alturaLinha + tam * 0.95))
+  // aspa pendurada: no texto alinhado à esquerda, ela fica fora da margem
+  const pendura = alinhar === 'left' && linhas[0]?.startsWith('“') ? ctx.measureText('“').width : 0
+  linhas.forEach((l, i) => ctx.fillText(l, x - (i === 0 ? pendura : 0), yTopo + i * alturaLinha + tam * 0.95))
 }
 
 /** Letra miúda vira uns 30 px: no celular, menos que isso quase não se lê. */
@@ -367,6 +396,48 @@ function texto1(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, 
     ctx.fillText(t, x, y)
   }
 }
+
+/** Rótulo pequeno ("TRECHO", "ESTOU LENDO"): versalete espaçado, igual em todos os modelos. */
+function rotulo(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, fonte: string, cor: string, alinhar: CanvasTextAlign = 'center', larguraMax?: number) {
+  const tam = Number(fonte.match(/(\d+)px/)?.[1] ?? 30)
+  const menor = fonte.replace(/(\d+)px/, `${Math.round(tam * 0.86)}px`)
+  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
+  const temEspaco = 'letterSpacing' in c
+  if (temEspaco) c.letterSpacing = `${Math.round(tam * 0.14)}px`
+  // o espaço depois da última letra empurraria o centro: compensa meio espaço
+  const dx = temEspaco && alinhar === 'center' ? Math.round(tam * 0.07) : 0
+  texto1(ctx, t.toLocaleUpperCase('pt-BR'), x + dx, y, menor, cor, alinhar, larguraMax)
+  if (temEspaco) c.letterSpacing = '0px'
+}
+
+/** Quebra com recuo nas primeiras linhas (para a letra capitular). */
+function quebrarComRecuo(ctx: CanvasRenderingContext2D, texto: string, largura: number, recuo: number, linhasComRecuo: number): string[] {
+  const linhas: string[] = []
+  let linha = ''
+  for (const p of texto.trim().split(/\s+/).filter(Boolean)) {
+    const max = linhas.length < linhasComRecuo ? largura - recuo : largura
+    const teste = linha ? `${linha} ${p}` : p
+    if (ctx.measureText(teste).width > max && linha) { linhas.push(linha); linha = p } else linha = teste
+  }
+  if (linha) linhas.push(linha)
+  return linhas
+}
+
+function porFormatoTexto(f: Formato, story: number, post: number, quadrado: number) {
+  return f === 'story' ? story : f === 'post' ? post : quadrado
+}
+
+/** Fonte manuscrita do modelo "Manuscrito", sem trocar a fonte escolhida para os outros. */
+async function fonteDeMao(): Promise<string> {
+  const antes = SERIFA
+  await usarFonte('manuscrita')
+  const mao = SERIFA
+  SERIFA = antes
+  return mao
+}
+
+// Versão "Cor do livro": o fundo usa a cor da capa. Vale só durante um desenho.
+let palLivro: Pal | null = null
 
 function desenharLogo(ctx: CanvasRenderingContext2D, img: HTMLImageElement, cx: number, y: number, largura: number) {
   const altura = largura * (img.height / img.width)
@@ -474,7 +545,11 @@ const PAL: Record<'marinho' | 'preto' | 'bege' | 'folha' | 'branco', Pal> = {
   folha: { fundo: '#FFFCF4', ...CLARA },
   branco: { fundo: '#FFFFFF', ...CLARA }
 }
-function escolher<T>(lista: T[], v = 0): T { return lista[Math.max(0, Math.min(lista.length - 1, v))] }
+function escolher<T>(lista: T[], v = 0): T {
+  // a versão "Cor do livro" vem logo depois das cores fixas do modelo
+  if (palLivro && v >= lista.length && (lista[0] as Pal | undefined)?.fundo) return palLivro as unknown as T
+  return lista[Math.max(0, Math.min(lista.length - 1, v))]
+}
 
 /** Pinta o fundo da paleta; nas escuras, com um brilho suave no centro. */
 function pintarFundo(ctx: CanvasRenderingContext2D, P: Pal, W: number, H: number, cy = 0.42, brilho = 'rgba(255,255,255,0.07)') {
@@ -720,6 +795,131 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
   const fonteCorpo = (tam: number) => `${italico ? 'italic ' : ''}500 ${tam}px ${SERIFA}`
   const assinatura = d.nome ? (d.tipo === 'trecho' ? `Destacado por ${d.nome}` : d.nome) : ''
 
+  if (modelo === 'pagina-livro') {
+    // Parece uma página impressa: cabeço com o livro, letra capitular e número da página.
+    const papel = v === 1 ? '#F1E4C8' : '#FBF7EC'
+    ctx.fillStyle = papel
+    ctx.fillRect(0, 0, W, H)
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.8)
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(90,60,20,0.10)')
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+    const M = 120
+    let y = z.topo
+    const cabeco = (d.fonte.split(',').slice(0, 2).join(',') || 'Clube do Livro Bereanos').trim()
+    texto1(ctx, cabeco, W / 2, y + 10, `italic 400 30px ${SERIFA}`, 'rgba(34,34,34,0.6)', 'center', W - 2 * M)
+    ctx.save(); ctx.strokeStyle = 'rgba(34,34,34,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(M, y + 40); ctx.lineTo(W - M, y + 40); ctx.stroke(); ctx.restore()
+    y += 110
+    const corrido = (d.texto || 'Escreva aqui a frase ou reflexão.').trim().replace(/^["“”'‘’«»]+|["“”'‘’«»]+$/g, '')
+    const inicial = corrido.charAt(0).toUpperCase()
+    const resto = corrido.slice(1)
+    const yFim = z.base - porFormatoTexto(formato, 230, 200, 170)
+    const larg = W - 2 * M
+    // procura o maior tamanho em que o texto cabe, com a capitular ocupando 3 linhas
+    let tam = porFormatoTexto(formato, 74, 64, 52)
+    let linhas: string[] = []
+    let recuo = 0
+    for (; tam >= 30; tam -= 2) {
+      ctx.font = `700 ${Math.round(tam * 3.4)}px ${SERIFA}`
+      recuo = ctx.measureText(inicial).width + tam * 0.4
+      ctx.font = `400 ${tam}px ${SERIFA}`
+      linhas = quebrarComRecuo(ctx, resto, larg, recuo, 3)
+      if (linhas.length * tam * 1.5 <= yFim - y) break
+    }
+    const alt = tam * 1.5
+    y += Math.max(0, (yFim - y - linhas.length * alt) * 0.35)
+    ctx.fillStyle = C.douradoEscuro
+    ctx.font = `700 ${Math.round(tam * 3.4)}px ${SERIFA}`
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+    ctx.fillText(inicial, M - 4, y + alt * 2.75)
+    ctx.fillStyle = '#2A2622'
+    ctx.font = `400 ${tam}px ${SERIFA}`
+    linhas.forEach((l, i) => ctx.fillText(l, M + (i < 3 ? recuo : 0), y + i * alt + tam * 0.95))
+    const yRod = Math.max(y + linhas.length * alt + 60, yFim + 40)
+    texto1(ctx, `— ${d.fonte.match(/p\. (\d+)/)?.[1] ?? '·'} —`, W / 2, yRod, `400 32px ${SERIFA}`, 'rgba(34,34,34,0.55)')
+    if (assinatura) texto1(ctx, assinatura, W / 2, yRod + 50, `400 26px ${SANS}`, 'rgba(34,34,34,0.5)', 'center', W - 2 * M)
+    const txt = await logo('texto', 'preto')
+    desenharLogo(ctx, txt, W / 2, z.base - 20, 220)
+    return
+  }
+
+  if (modelo === 'versiculo') {
+    // A referência bíblica em destaque, com o texto abaixo.
+    const P = escolher([PAL.marinho, PAL.bege, PAL.preto], v)
+    pintarFundo(ctx, P, W, H)
+    if (!P.escuro) moldura(ctx, W, H)
+    const simb = await logo('simbolo', P.logo)
+    const hSimb = formato === 'quadrado' ? 100 : 130
+    desenharLogoAltura(ctx, simb, W / 2, z.topo - 10, hSimb)
+    let y = z.topo - 10 + hSimb + porFormatoTexto(formato, 90, 70, 56)
+    const ref = (d.referencia ?? '').trim()
+    if (ref) {
+      const r = ajustar(ctx, ref, W - 220, porFormatoTexto(formato, 220, 180, 130), (t) => `600 ${t}px ${SERIFA}`, porFormatoTexto(formato, 110, 96, 80), 50, 1.1)
+      ctx.fillStyle = P.escuro ? C.dourado : C.douradoEscuro
+      ctx.font = `600 ${r.tam}px ${SERIFA}`
+      escrever(ctx, r.linhas, W / 2, y, r.alturaLinha, r.tam)
+      y += r.alturaTotal + 40
+    } else {
+      rotulo(ctx, ROTULO_TIPO[d.tipo], W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
+      y += 60
+    }
+    ornamento(ctx, W / 2, y + 10, 200)
+    y += 70
+    const yFim = z.base - 230
+    const a = ajustar(ctx, corpo, W - 220, yFim - y, fonteCorpo, formato === 'story' ? 66 : 58, 30, 1.34)
+    ctx.fillStyle = P.titulo
+    ctx.font = fonteCorpo(a.tam)
+    escrever(ctx, a.linhas, W / 2, y + Math.max(0, (yFim - y - a.alturaTotal) / 2), a.alturaLinha, a.tam)
+    if (d.fonte) texto1(ctx, d.fonte, W / 2, yFim + 70, `600 28px ${SANS}`, P.suave, 'center', W - 220)
+    if (assinatura) texto1(ctx, assinatura, W / 2, yFim + 112, `400 24px ${SANS}`, P.fraco, 'center', W - 220)
+    const txt = await logo('texto', P.logo)
+    desenharLogo(ctx, txt, W / 2, z.base - 20, 240)
+    return
+  }
+
+  if (modelo === 'manuscrito') {
+    // Letra de mão sobre papel pautado, como no caderno de quem lê.
+    const mao = await fonteDeMao()
+    const pautado = v !== 1
+    ctx.fillStyle = '#FFFDF6'
+    ctx.fillRect(0, 0, W, H)
+    const M = 150
+    const passo = formato === 'quadrado' ? 64 : 72
+    if (pautado) {
+      ctx.save()
+      ctx.strokeStyle = 'rgba(60,110,170,0.18)'; ctx.lineWidth = 2
+      for (let yy = 150; yy < H - 40; yy += passo) { ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke() }
+      ctx.strokeStyle = 'rgba(190,60,60,0.35)'
+      ctx.beginPath(); ctx.moveTo(M - 30, 0); ctx.lineTo(M - 30, H); ctx.stroke()
+      ctx.restore()
+    }
+    const yIni = z.topo + 40
+    const yFim = z.base - 220
+    const semAspas = (d.texto || 'Escreva aqui a frase ou reflexão.').trim().replace(/^["“”]+|["“”]+$/g, '')
+    const texto = d.tipo === 'trecho' ? entreAspas(semAspas) : semAspas
+    // a letra de mão anda na pauta: o tamanho acompanha o passo das linhas
+    let tam = Math.round(passo * 1.55)
+    let linhas: string[] = []
+    for (; tam >= 34; tam -= 4) {
+      ctx.font = `500 ${tam}px ${mao}`
+      linhas = quebrar(ctx, texto, W - M - 110)
+      const altLinha = pautado ? passo * Math.max(1, Math.round((tam * 1.15) / passo)) : tam * 1.2
+      if (linhas.length * altLinha <= yFim - yIni) break
+    }
+    const altLinha = pautado ? passo * Math.max(1, Math.round((tam * 1.15) / passo)) : tam * 1.2
+    // alinha a escrita em cima da pauta
+    const yBase0 = pautado ? 150 + Math.ceil((yIni - 150) / passo) * passo - 10 : yIni + tam
+    ctx.fillStyle = '#1F3550'
+    ctx.font = `500 ${tam}px ${mao}`
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+    linhas.forEach((l, i) => ctx.fillText(l, M, yBase0 + i * altLinha))
+    const yAssin = yBase0 + linhas.length * altLinha + 40
+    if (d.fonte) texto1(ctx, d.fonte, M, yAssin, `500 30px ${mao}`, 'rgba(31,53,80,0.7)', 'left', W - M - 110)
+    if (assinatura) texto1(ctx, assinatura, M, yAssin + 44, `400 26px ${SANS}`, 'rgba(34,34,34,0.5)', 'left', W - M - 110)
+    const txt = await logo('texto', 'preto')
+    desenharLogoAltura(ctx, txt, W - 110, z.base - 40, 50, 'dir')
+    return
+  }
+
   if (modelo === 'capa-livro') {
     // Trecho escrito sobre a capa do livro desfocada, com a capa nítida no topo.
     const claro = v === 1
@@ -733,7 +933,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const hCapa = formato === 'story' ? 330 : formato === 'post' ? 230 : 170
     if (d.capa) { desenharCapa(ctx, d.capa, W / 2, y, hCapa, !claro); y += hCapa + 60 }
     else { const simb = await logo('simbolo', P.logo); desenharLogoAltura(ctx, simb, W / 2, y, 120); y += 170 }
-    texto1(ctx, ROTULO_TIPO[d.tipo], W / 2, y, `600 30px ${SANS}`, P.rotulo)
+    rotulo(ctx, ROTULO_TIPO[d.tipo], W / 2, y, `600 30px ${SANS}`, P.rotulo)
     y += 40
     const fimTexto = z.base - (formato === 'quadrado' ? 190 : 230)
     const a = ajustar(ctx, corpo, W - 220, fimTexto - y, fonteCorpo, formato === 'quadrado' ? 52 : 60, 28, 1.32)
@@ -762,7 +962,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const a = ajustar(ctx, semAspas, W - mx * 2, fim - yTexto, (t) => `${italico ? 'italic ' : ''}500 ${t}px ${SERIFA}`, formato === 'quadrado' ? 60 : 72, 30, 1.28)
     // texto curto desce um pouco, para o vazio não ficar todo embaixo
     y += Math.max(0, fim - yTexto - a.alturaTotal) * 0.4
-    texto1(ctx, ROTULO_TIPO[d.tipo].toUpperCase(), mx, y + 28, `700 26px ${SANS}`, P.rotulo, 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], mx, y + 28, `700 26px ${SANS}`, P.rotulo, 'left')
     ctx.save(); ctx.fillStyle = C.dourado; ctx.fillRect(mx, y + 52, 90, 5); ctx.restore()
     y += 90
     if (trecho) {
@@ -792,7 +992,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     ctx.strokeStyle = 'rgba(184,145,47,0.35)'; ctx.beginPath(); ctx.moveTo(96, 0); ctx.lineTo(96, H); ctx.stroke()
     ctx.restore()
     let y = z.topo
-    texto1(ctx, ROTULO_TIPO[d.tipo], 140, y + 28, `600 28px ${SANS}`, P.rotulo, 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], 140, y + 28, `600 28px ${SANS}`, P.rotulo, 'left')
     y += 80
     const fim = z.base - 220
     const a = ajustar(ctx, corpo, W - 280, fim - y, fonteCorpo, formato === 'quadrado' ? 56 : 66, 30, 1.45)
@@ -842,7 +1042,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     ctx.fillStyle = 'rgba(246,241,227,0.65)'
     ctx.save(); ctx.rotate(0.05); ctx.fillRect(-110, -lado / 2 - 28, 220, 56); ctx.restore()
     const m = 80
-    texto1(ctx, ROTULO_TIPO[d.tipo], -lado / 2 + m, -lado / 2 + m + 10, `700 26px ${SANS}`, '#6B5420', 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], -lado / 2 + m, -lado / 2 + m + 10, `700 26px ${SANS}`, '#6B5420', 'left')
     const a = ajustar(ctx, corpo, lado - m * 2, lado - m * 2 - 150, fonteCorpo, 60, 28, 1.3)
     ctx.fillStyle = '#2A2414'
     ctx.font = fonteCorpo(a.tam)
@@ -863,7 +1063,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const hSimb = formato === 'quadrado' ? 120 : 150
     desenharLogoAltura(ctx, simb, W / 2, z.topo - 10, hSimb)
     let y = z.topo - 10 + hSimb + 56
-    texto1(ctx, ROTULO_TIPO[d.tipo], W / 2, y, `600 30px ${SANS}`, P.rotulo)
+    rotulo(ctx, ROTULO_TIPO[d.tipo], W / 2, y, `600 30px ${SANS}`, P.rotulo)
     y += 50
     const yFimTexto = z.base - 230
     const a = ajustar(ctx, corpo, W - 220, yFimTexto - y, fonteCorpo, formato === 'story' ? 76 : 64, 30, 1.32)
@@ -883,7 +1083,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const P = escolher([PAL.marinho, PAL.bege, PAL.preto], v)
     pintarFundo(ctx, P, W, H)
     const M = 110
-    texto1(ctx, ROTULO_TIPO[d.tipo], M, z.topo + 40, `600 32px ${SANS}`, P.rotulo, 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], M, z.topo + 40, `600 32px ${SANS}`, P.rotulo, 'left')
     ctx.fillStyle = P.destaque
     ctx.fillRect(M, z.topo + 70, 80, 4)
     const areaTopo = z.topo + 150
@@ -928,7 +1128,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const altCaixa = a.alturaTotal + 70
     const bloco = 40 + altCaixa + 110
     const yIni = areaTopo + Math.max(0, (areaFim - areaTopo - bloco) / 2)
-    texto1(ctx, ROTULO_TIPO[d.tipo], M, yIni, `700 30px ${SANS}`, corFaixa, 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], M, yIni, `700 30px ${SANS}`, corFaixa, 'left')
     const caixaY = yIni + 40
     ctx.fillStyle = '#F6F1E3'
     ctx.fillRect(M, caixaY, W - 2 * M, altCaixa)
@@ -968,7 +1168,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const hV = desenharLogo(ctx, vert, W / 2, z.topo - 20, lV)
     const areaTopo = z.topo - 20 + hV + 60
     const areaFim = z.base - 120
-    texto1(ctx, ROTULO_TIPO[d.tipo], W / 2, areaTopo, `600 30px ${SANS}`, C.dourado)
+    rotulo(ctx, ROTULO_TIPO[d.tipo], W / 2, areaTopo, `600 30px ${SANS}`, C.dourado)
     const a = ajustar(ctx, corpo, W - 220, areaFim - areaTopo - 260, fonteCorpo, formato === 'story' ? 76 : 62, 30, 1.32)
     const bloco = a.alturaTotal + 150
     const yTexto = areaTopo + 50 + Math.max(0, (areaFim - areaTopo - 50 - bloco) / 2)
@@ -1112,7 +1312,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const extraF = 54 + (d.fonte ? 46 : 0) + (assinatura ? 38 : 0)
     const a = ajustar(ctx, corpo, W - 2 * M, fimF - topoF - extraF, fonteCorpo, formato === 'story' ? 66 : 56, 26, 1.28)
     let y = topoF + Math.max(0, (fimF - topoF - extraF - a.alturaTotal) / 2) + 28
-    texto1(ctx, ROTULO_TIPO[d.tipo], M, y, `600 28px ${SANS}`, P.rotulo, 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], M, y, `600 28px ${SANS}`, P.rotulo, 'left')
     y += 26
     ctx.fillStyle = P.titulo
     ctx.font = fonteCorpo(a.tam)
@@ -1146,7 +1346,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const y0 = topo + Math.max(0, (fim - topo - reserva - a.alturaTotal) / 2)
     desenharLogoAltura(ctx, simb, tx, y0, hS, 'esq')
     let y = y0 + hS + 50
-    texto1(ctx, ROTULO_TIPO[d.tipo], tx, y, `600 ${vertical ? 28 : 24}px ${SANS}`, P.rotulo, 'left')
+    rotulo(ctx, ROTULO_TIPO[d.tipo], tx, y, `600 ${vertical ? 28 : 24}px ${SANS}`, P.rotulo, 'left')
     y += 26
     ctx.fillStyle = P.titulo
     ctx.font = fonteCorpo(a.tam)
@@ -1281,6 +1481,103 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
   // capa do livro, quando a pessoa deixou à mostra
   const cp = d.mostrarCapa === false ? null : d.capa
   const porFormato = (story: number, post: number, quadrado: number) => (formato === 'story' ? story : formato === 'post' ? post : quadrado)
+  palLivro = d.corLivro ? { fundo: d.corLivro, ...ESCURA } : null
+
+  if (modelo === 'comecei') {
+    // Início do ciclo: a capa grande e as primeiras páginas pela frente.
+    const P = escolher([PAL.bege, PAL.marinho], v)
+    pintarFundo(ctx, P, W, H)
+    moldura(ctx, W, H)
+    const simb = cp ? null : await logo('simbolo', P.logo)
+    const a = ajustar(ctx, d.titulo, W - 240, porFormato(200, 150, 110), fonteTitulo, porFormato(72, 62, 52), 36, 1.12)
+    const hCapa = porFormato(560, 400, 250)
+    let y = z.topo + porFormato(10, 0, -20)
+    rotulo(ctx, 'Comecei a ler', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
+    y += porFormato(70, 60, 50)
+    if (cp) desenharCapa(ctx, cp, W / 2, y, hCapa, P.escuro)
+    else if (simb) desenharLogoAltura(ctx, simb, W / 2, y + hCapa * 0.15, hCapa * 0.7)
+    y += hCapa + porFormato(70, 56, 44)
+    ctx.fillStyle = P.titulo
+    ctx.font = fonteTitulo(a.tam)
+    escrever(ctx, a.linhas, W / 2, y, a.alturaLinha, a.tam)
+    y += a.alturaTotal
+    if (d.autor) { texto1(ctx, d.autor, W / 2, y + 44, `400 34px ${SANS}`, P.suave); y += 60 }
+    ornamento(ctx, W / 2, y + 50, 180)
+    texto1(ctx, `${d.total} páginas pela frente`, W / 2, y + 116, `italic 500 40px ${SERIFA}`, P.titulo)
+    if (d.nome) texto1(ctx, d.nome, W / 2, y + 162, `400 28px ${SANS}`, P.fraco)
+    const txt = await logo('texto', P.logo)
+    desenharLogo(ctx, txt, W / 2, Math.min(z.base - 20, H - 84 - 260 * (txt.height / txt.width)), 260)
+    return
+  }
+
+  if (modelo === 'convite') {
+    // Convite do encontro: livro, data, hora e local, para mandar no grupo.
+    const P = escolher([PAL.marinho, PAL.bege], v)
+    pintarFundo(ctx, P, W, H)
+    if (!P.escuro) moldura(ctx, W, H)
+    const quando = d.encontro ? new Date(d.encontro.em) : null
+    const aTit = ajustar(ctx, d.titulo, W - 220, porFormato(180, 130, 110), fonteTitulo, porFormato(68, 58, 50), 34, 1.12)
+    const hCapaC = cp && formato !== 'quadrado' ? porFormato(380, 250, 0) + porFormato(60, 46, 0) : 0
+    const bloco = porFormato(80, 60, 50) + hCapaC + 56 + aTit.alturaTotal + porFormato(70, 50, 36) + porFormato(90, 74, 64) + porFormato(230, 205, 180)
+    const fimLivre = z.base - porFormato(150, 140, 120)
+    let y = z.topo + Math.max(0, (fimLivre - z.topo - bloco) / 2)
+    rotulo(ctx, 'Encontro do clube', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
+    y += porFormato(80, 60, 50)
+    if (cp && formato !== 'quadrado') {
+      const hC = porFormato(380, 250, 0)
+      desenharCapa(ctx, cp, W / 2, y, hC, P.escuro)
+      y += hC + porFormato(60, 46, 0)
+    }
+    texto1(ctx, 'Vamos conversar sobre', W / 2, y + 30, `italic 400 40px ${SERIFA}`, P.suave)
+    y += 56
+    const a = ajustar(ctx, d.titulo, W - 220, porFormato(180, 130, 110), fonteTitulo, porFormato(68, 58, 50), 34, 1.12)
+    ctx.fillStyle = P.titulo
+    ctx.font = fonteTitulo(a.tam)
+    escrever(ctx, a.linhas, W / 2, y, a.alturaLinha, a.tam)
+    y += a.alturaTotal + porFormato(70, 50, 36)
+    ornamento(ctx, W / 2, y, 200)
+    y += porFormato(90, 74, 64)
+    if (quando) {
+      const dia = quando.toLocaleDateString('pt-BR', { weekday: 'long' })
+      const data = quando.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
+      const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      texto1(ctx, dia.charAt(0).toUpperCase() + dia.slice(1), W / 2, y, `600 36px ${SANS}`, P.escuro ? C.dourado : C.douradoEscuro)
+      texto1(ctx, data, W / 2, y + porFormato(96, 86, 76), `600 ${porFormato(92, 80, 68)}px ${SERIFA}`, P.titulo)
+      texto1(ctx, `às ${hora}`, W / 2, y + porFormato(156, 140, 122), `500 40px ${SANS}`, P.titulo)
+      if (d.encontro?.local) texto1(ctx, d.encontro.local, W / 2, y + porFormato(210, 190, 166), `400 34px ${SANS}`, P.suave, 'center', W - 220)
+    } else {
+      texto1(ctx, 'Data a combinar', W / 2, y + 40, `600 44px ${SERIFA}`, P.titulo)
+    }
+    const txt = await logo('texto', P.logo)
+    desenharLogo(ctx, txt, W / 2, Math.min(z.base - 20, H - 84 - 260 * (txt.height / txt.width)), 260)
+    return
+  }
+
+  if (modelo === 'hoje') {
+    // Hoje li: páginas e tempo de hoje, com a meta do dia.
+    const P = escolher([PAL.folha, PAL.marinho], v)
+    pintarFundo(ctx, P, W, H)
+    moldura(ctx, W, H)
+    const hj = d.hoje ?? { paginas: 0, minutos: 0, meta: 10 }
+    let y = z.topo
+    if (cp) { const hC = porFormato(260, 180, 120); desenharCapa(ctx, cp, W / 2, y - 20, hC, P.escuro); y += hC + porFormato(50, 40, 20) }
+    rotulo(ctx, 'Hoje li', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
+    y += porFormato(70, 60, 50)
+    const tamN = porFormato(300, 250, 200)
+    texto1(ctx, String(hj.paginas), W / 2, y + tamN * 0.78, `600 ${tamN}px ${SERIFA}`, P.titulo)
+    y += tamN * 0.78 + 64
+    texto1(ctx, hj.paginas === 1 ? 'página' : 'páginas', W / 2, y, `600 40px ${SANS}`, P.corpo)
+    if (hj.minutos > 0) { texto1(ctx, `em ${formatarTempo(hj.minutos)} de leitura`, W / 2, y + 54, `italic 400 38px ${SERIFA}`, P.suave); y += 54 }
+    y += porFormato(90, 70, 56)
+    const pctMeta = hj.meta > 0 ? Math.min(100, Math.round((hj.paginas / hj.meta) * 100)) : 0
+    barra(ctx, 240, y, W - 480, 14, pctMeta, P.trilho, C.dourado)
+    texto1(ctx, hj.paginas >= hj.meta ? `meta do dia cumprida (${hj.meta} páginas)` : `meta do dia: ${hj.meta} páginas`, W / 2, y + 60, `600 30px ${SANS}`, P.rotulo)
+    if (d.titulo) texto1(ctx, `Lendo ${d.titulo}`, W / 2, y + 120, `italic 400 34px ${SERIFA}`, P.suave, 'center', W - 220)
+    if (d.nome) texto1(ctx, d.nome, W / 2, y + 166, `400 28px ${SANS}`, P.fraco)
+    const txt = await logo('texto', P.logo)
+    desenharLogo(ctx, txt, W / 2, Math.min(z.base - 20, H - 84 - 260 * (txt.height / txt.width)), 260)
+    return
+  }
 
   if (modelo === 'capa-destaque') {
     // A capa grande no centro, com a própria capa desfocada como fundo.
@@ -1293,7 +1590,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     } else pintarFundo(ctx, P, W, H)
     const hCapa = porFormato(780, 560, 400)
     let y = z.topo + porFormato(20, 0, 0)
-    texto1(ctx, 'Estou lendo', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
+    rotulo(ctx, 'Estou lendo', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
     y += 64
     if (cp) desenharCapa(ctx, cp, W / 2, y, hCapa, !claro)
     else { const simb = await logo('simbolo', P.logo); desenharLogoAltura(ctx, simb, W / 2, y + hCapa * 0.15, hCapa * 0.7) }
@@ -1319,7 +1616,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     pintarFundo(ctx, P, W, H)
     moldura(ctx, W, H)
     let y = z.topo
-    texto1(ctx, 'A jornada do livro', W / 2, y + 24, `600 32px ${SANS}`, P.rotulo)
+    rotulo(ctx, 'A jornada do livro', W / 2, y + 24, `600 32px ${SANS}`, P.rotulo)
     y += 54
     if (d.titulo) {
       const a = ajustar(ctx, d.titulo, W - 260, porFormato(140, 100, 64), fonteTitulo, porFormato(56, 48, 40), 28, 1.12)
@@ -1359,8 +1656,9 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
       texto1(ctx, `p. ${Math.round(d.paginas)}`, x - 40, yPct + 12, `700 34px ${SANS}`, P.escuro ? C.dourado : C.douradoEscuro, 'right')
       texto1(ctx, 'você está aqui', x - 40, yPct + 46, `400 22px ${SANS}`, P.fraco, 'right')
     }
-    texto1(ctx, `${pct}% do caminho`, W / 2, yFim + 130, `600 34px ${SANS}`, P.rotulo)
-    if (d.nome) texto1(ctx, d.nome, W / 2, yFim + 172, `400 26px ${SANS}`, P.fraco)
+    const yNome = Math.min(yFim + 172, z.base - 64)
+    texto1(ctx, `${pct}% do caminho`, W / 2, yNome - 42, `600 34px ${SANS}`, P.rotulo)
+    if (d.nome) texto1(ctx, d.nome, W / 2, yNome, `400 26px ${SANS}`, P.fraco)
     const hor = await logo('texto', P.logo)
     desenharLogo(ctx, hor, W / 2, z.base - 30, 200)
     return
@@ -1436,7 +1734,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     const P = escolher([PAL.preto, PAL.marinho, PAL.bege], v)
     pintarFundo(ctx, P, W, H)
     let y = z.topo
-    texto1(ctx, 'Minha leitura em números', W / 2, y + 30, `600 32px ${SANS}`, P.rotulo)
+    rotulo(ctx, 'Minha leitura em números', W / 2, y + 30, `600 32px ${SANS}`, P.rotulo)
     y += 60
     if (d.titulo) {
       const a = ajustar(ctx, d.titulo, W - 200, porFormato(130, 96, 60), fonteTitulo, porFormato(54, 46, 38), 28, 1.12)
@@ -1498,8 +1796,8 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     let yt = y + 20
     const chamada = (grande: string, peq: string) => {
       texto1(ctx, grande, xt, yt + 70, `600 ${porFormato(84, 72, 60)}px ${SERIFA}`, P.escuro ? C.dourado : C.douradoEscuro, 'left', larg)
-      texto1(ctx, peq, xt, yt + 70 + porFormato(50, 44, 38), `500 26px ${SANS}`, P.suave, 'left', larg)
-      yt += porFormato(170, 140, 116)
+      texto1(ctx, peq, xt, yt + 70 + porFormato(52, 48, 46), `500 26px ${SANS}`, P.suave, 'left', larg)
+      yt += porFormato(170, 144, 128)
     }
     chamada(`${pct}%`, 'do livro lido')
     chamada(`p. ${Math.round(d.paginas)}`, `de ${d.total}`)
@@ -1582,7 +1880,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     const wVisual = hVisual * (visual.width / visual.height)
     const bloco = resto + hVisual
     let y = areaTopo + Math.max(0, (areaFim - areaTopo - bloco) / 2)
-    texto1(ctx, 'Estou lendo', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
+    rotulo(ctx, 'Estou lendo', W / 2, y + 30, `600 34px ${SANS}`, P.rotulo)
     y += 50
     if (cp) desenharCapa(ctx, cp, W / 2, y, hVisual, P.escuro)
     else ctx.drawImage(visual, W / 2 - wVisual / 2, y, wVisual, hVisual)
@@ -1721,7 +2019,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
       desenharLogoAltura(ctx, simb, W / 2, z.topo - 20, hS)
     }
     let y = z.topo - 20 + hS + (cp ? 60 : 70)
-    texto1(ctx, 'Minha semana de leitura', W / 2, y, `600 34px ${SANS}`, P.rotulo)
+    rotulo(ctx, 'Minha semana de leitura', W / 2, y, `600 34px ${SANS}`, P.rotulo)
     const semana = d.semana ?? []
     const total = semana.reduce((s, x) => s + x.paginas, 0)
     const dias = semana.filter((x) => x.paginas > 0).length
@@ -1921,7 +2219,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
       desenharLogoAltura(ctx, simb, W / 2, z.topo - 30, hS)
     }
     let y = z.topo - 30 + hS + (compacto ? 55 : cp ? 64 : 80)
-    texto1(ctx, 'O clube neste livro', W / 2, y, `600 32px ${SANS}`, P.rotulo)
+    rotulo(ctx, 'O clube neste livro', W / 2, y, `600 32px ${SANS}`, P.rotulo)
     y += 20
     if (d.titulo) {
       const a = ajustar(ctx, d.titulo, W - 220, compacto ? 110 : 170, fonteTitulo, compacto ? 54 : 66, 34, 1.12)
@@ -1987,7 +2285,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     const a = ajustar(ctx, d.titulo, W - 2 * M, cp ? porFormato(260, 180, 110) : 260, fonteTitulo, cp && formato === 'quadrado' ? 60 : 84, 40, 1.12)
     const yTit = yBase - 150 - a.alturaTotal - (d.autor ? 50 : 0)
     if (cp) desenharCapa(ctx, cp, M, yTit - 80 - porFormato(300, 220, 150), porFormato(300, 220, 150), true, 'esq')
-    texto1(ctx, 'Lendo agora', M, yTit - 30, `600 32px ${SANS}`, C.dourado, 'left')
+    rotulo(ctx, 'Lendo agora', M, yTit - 30, `600 32px ${SANS}`, C.dourado, 'left')
     ctx.save()
     ctx.shadowColor = 'rgba(0,0,0,0.45)'
     ctx.shadowBlur = 18
@@ -2030,7 +2328,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
   }
   const a = ajustar(ctx, d.titulo || 'Leitura do clube', largT, Math.max(40, fimT - topoT - extraT), fonteTitulo, formato === 'story' ? 68 : 56, 28, 1.12)
   let y = topoT + Math.max(0, (fimT - topoT - extraT - a.alturaTotal) / 2) + 30
-  texto1(ctx, 'Lendo agora', M, y, `600 28px ${SANS}`, P.rotulo, 'left')
+  rotulo(ctx, 'Lendo agora', M, y, `600 28px ${SANS}`, P.rotulo, 'left')
   y += 24
   ctx.fillStyle = P.titulo
   ctx.font = fonteTitulo(a.tam)

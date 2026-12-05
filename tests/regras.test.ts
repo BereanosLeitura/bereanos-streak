@@ -3,9 +3,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13, paginaSugerida } from '../src/lib/regras.ts'
+import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13, paginaSugerida, equilibrarLinhas } from '../src/lib/regras.ts'
 import { contar, chaveDia, paginasEquivalentes, paginasPorDia, sequenciaAtual, maiorSequencia, diasAte, diaRelativo, rotulosMeses, gradeSemanas } from '../src/lib/estatisticas.ts'
 import { esquecerTelas, guardarTela, lerTela, momentoDaBusca, mudarTelas } from '../src/lib/cacheTela.ts'
+import { centavosDe, lembrete, mapaDeCompras, membrosDoLivro, pendenciasAntigas, reais, resumoCompras, type Compra } from '../src/lib/compras.ts'
 import { ROTEIRO_PADRAO, duracaoDoRoteiro } from '../src/lib/roteiro.ts'
 
 const dia = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return chaveDia(d) }
@@ -28,6 +29,53 @@ test('duração do encontro acompanha o roteiro', () => {
   assert.equal(duracaoDoRoteiro(), 140)
   assert.equal(duracaoDoRoteiro([]), 140)
   assert.equal(duracaoDoRoteiro([{ titulo: 'A', minutos: 30 }, { titulo: 'B', minutos: 45 }]), 75)
+})
+
+test('compra dos livros: valores, resumo, pendências e lembrete', () => {
+  assert.equal(reais(4590), 'R$ 45,90')
+  assert.equal(reais(123450), 'R$ 1.234,50')
+  assert.equal(centavosDe('45'), 4500)
+  assert.equal(centavosDe('45,9'), 4590)
+  assert.equal(centavosDe('R$ 1.234,50'), 123450)
+  assert.equal(centavosDe('45.90'), 4590)
+  assert.equal(centavosDe(''), null)
+  const livro = { id: 'L', titulo: 'Cartas', status: 'ativo' as const, ciclo_fim: '2026-11-30', preco_centavos: 5000 }
+  const antigo = { id: 'A', titulo: 'O Peregrino', status: 'concluido' as const, ciclo_fim: '2026-09-30', preco_centavos: 4000 }
+  const semValor = { id: 'S', titulo: 'Antigo', status: 'concluido' as const, ciclo_fim: '2026-08-30', preco_centavos: null }
+  const membros = [
+    { id: 'ana', nome: 'Ana Souza', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'bia', nome: 'Bia', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'caio', nome: 'Caio', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'novo', nome: 'Novo', created_at: '2026-10-15T10:00:00Z' } // entrou depois do Peregrino
+  ]
+  const c = (livro_id: string, membro_id: string, x: Partial<Compra>): Compra => ({ livro_id, membro_id, situacao: 'devendo', valor_centavos: null, pago_em: null, forma: null, entregue: false, observacao: null, ...x })
+  const mapa = mapaDeCompras([
+    c('L', 'ana', { situacao: 'pago', entregue: true }),
+    c('L', 'bia', { situacao: 'nao_precisa' }),
+    c('L', 'caio', { valor_centavos: 3000 }),
+    c('A', 'ana', { situacao: 'pago' })
+  ])
+  assert.deepEqual(resumoCompras(livro, membros, mapa), { pagaram: 1, faltam: 2, naoPrecisam: 1, entregues: 1, recebido: 5000, aReceber: 8000 })
+  // quem entrou depois do ciclo não deve o livro antigo
+  assert.deepEqual(membrosDoLivro(antigo, membros, mapa).map((m) => m.id), ['ana', 'bia', 'caio'])
+  // livro sem valor não gera pendência; quem pagou ou não precisa também não
+  const p = pendenciasAntigas([livro, antigo, semValor], membros, mapa)
+  assert.deepEqual(p.map((x) => [x.membro.id, x.total]), [['bia', 4000], ['caio', 4000]])
+  const t = lembrete('Ana Souza', [{ titulo: 'Cartas', valor: 5000 }], 'ana@pix')
+  assert.match(t, /^Oi, Ana!/)
+  assert.match(t, /livro Cartas \(R\$ 50,00\)/)
+  assert.match(t, /chave é: ana@pix/)
+  assert.match(lembrete('Bia', [{ titulo: 'A', valor: 1000 }, { titulo: 'B', valor: 2000 }]), /livros A \(R\$ 10,00\) e B \(R\$ 20,00\), total de R\$ 30,00/)
+})
+
+test('sem palavra sozinha na última linha', () => {
+  const medir = (s: string) => s.length * 10
+  assert.deepEqual(equilibrarLinhas(['o caminho mais seguro', 'gradual'], medir, 300), ['o caminho mais', 'seguro gradual'])
+  // não cabe: fica como estava
+  assert.deepEqual(equilibrarLinhas(['o caminho mais seguro', 'gradual'], medir, 100), ['o caminho mais seguro', 'gradual'])
+  // a linha de cima não fica com uma palavra só
+  assert.deepEqual(equilibrarLinhas(['muito curto', 'fim'], medir, 300), ['muito curto', 'fim'])
+  assert.deepEqual(equilibrarLinhas(['uma linha só'], medir, 300), ['uma linha só'])
 })
 
 test('dados guardados entre as abas', () => {

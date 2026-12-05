@@ -49,6 +49,20 @@ export function dataDoRegistro(quando: Quando, outroDia: string, hora: string, a
   return d > agora ? agora : d
 }
 
+/**
+ * Evita palavra sozinha na última linha: puxa a última palavra da linha de
+ * cima, se couber e se a de cima continuar com pelo menos duas palavras.
+ */
+export function equilibrarLinhas(linhas: string[], medir: (s: string) => number, largura: number): string[] {
+  if (linhas.length < 2) return linhas
+  const ultima = linhas[linhas.length - 1]
+  const anterior = linhas[linhas.length - 2].split(' ')
+  if (ultima.includes(' ') || anterior.length < 3) return linhas
+  const nova = `${anterior[anterior.length - 1]} ${ultima}`
+  if (medir(nova) > largura) return linhas
+  return [...linhas.slice(0, -2), anterior.slice(0, -1).join(' '), nova]
+}
+
 /** "Ana", "Ana e Bia", "Ana, Bia e Caio". */
 export function juntarNomes(nomes: string[]): string {
   if (nomes.length <= 1) return nomes[0] ?? ''

@@ -17,6 +17,7 @@ import { buscarConclusoes, marcarLeitura } from '../lib/pendentes'
 import { resumoDoCiclo, mensagemDaSemana, type ResumoCiclo } from '../lib/painelAdmin'
 import { BarraBrilho } from '../components/BarraBrilho'
 import RelatorioCiclo from '../components/RelatorioCiclo'
+import ComprasLivros from '../components/admin/ComprasLivros'
 import type { LivroAtivo } from './Inicio'
 
 interface Props {
@@ -28,7 +29,7 @@ interface Props {
   onAbrirIndicacoes?: () => void
 }
 
-type Aba = 'ciclo' | 'membros' | 'clube'
+type Aba = 'ciclo' | 'membros' | 'livros' | 'clube'
 
 export default function AdminPainel({ adminId, livro, onLivroMudou, onVoltar, onAbrirEncontro, onAbrirIndicacoes }: Props) {
   const [aba, setAba] = useState<Aba>('ciclo')
@@ -52,8 +53,8 @@ export default function AdminPainel({ adminId, livro, onLivroMudou, onVoltar, on
         )}
         <h1 className="font-serif text-[30px] text-marinho dark:text-bege mt-3">Painel do admin</h1>
 
-        <div className="grid grid-cols-3 p-1 rounded-xl bg-marinho/[0.06] dark:bg-bege/[0.06] mt-4" role="tablist">
-          {([['ciclo', 'Livro do ciclo'], ['membros', 'Membros'], ['clube', 'Clube']] as [Aba, string][]).map(([a, rotulo]) => (
+        <div className="grid grid-cols-4 p-1 rounded-xl bg-marinho/[0.06] dark:bg-bege/[0.06] mt-4" role="tablist">
+          {([['ciclo', 'Ciclo'], ['membros', 'Membros'], ['livros', 'Livros'], ['clube', 'Clube']] as [Aba, string][]).map(([a, rotulo]) => (
             <button
               key={a}
               role="tab"
@@ -76,6 +77,7 @@ export default function AdminPainel({ adminId, livro, onLivroMudou, onVoltar, on
         </>
       )}
       {aba === 'membros' && <Membros livroId={livro?.id ?? null} adminId={adminId} resumo={resumo} />}
+      {aba === 'livros' && <ComprasLivros adminId={adminId} />}
       {aba === 'clube' && <ConfigClube livro={livro} resumo={resumo} adminId={adminId} onAbrirIndicacoes={onAbrirIndicacoes} />}
     </div>
   )
@@ -578,11 +580,13 @@ function ConfigClube({ livro, resumo, adminId, onAbrirIndicacoes }: { livro: Liv
   async function backup() {
     setBaixando(true)
     try {
-      const [regs, notas, pres] = await Promise.all([
+      const [regs, notas, pres, compras] = await Promise.all([
         // de 1.000 em 1.000: o backup não pode sair cortado quando o histórico crescer
         buscarTodas(() => supabase.from('registros_leitura').select('id, registrado_em, origem, paginas_lidas, minutos_lidos, tempo_minutos, perfis(nome_exibicao), livros(titulo)').order('registrado_em').order('id')),
         buscarTodas(() => supabase.from('anotacoes').select('id, created_at, tipo, pagina, referencia, texto, compartilhada, perfis!anotacoes_membro_id_fkey(nome_exibicao), livros(titulo)').eq('compartilhada', true).order('created_at').order('id')),
-        supabase.from('presencas').select('perfis(nome_exibicao), encontros(data, livros(titulo))')
+        supabase.from('presencas').select('perfis(nome_exibicao), encontros(data, livros(titulo))'),
+        // compras dos livros (0027); antes da migração, fica de fora sem travar o backup
+        supabase.from('compras_livro').select('situacao, valor_centavos, pago_em, forma, entregue, observacao, perfis!compras_livro_membro_id_fkey(nome_exibicao), livros(titulo, preco_centavos)')
       ])
       if (regs.error || notas.error || pres.error) throw new Error('falha')
       const hoje = dataLocal(new Date())
@@ -593,7 +597,12 @@ function ConfigClube({ livro, resumo, adminId, onAbrirIndicacoes }: { livro: Liv
         ((notas.data ?? []) as any[]).map((n) => [quando(n.created_at), n.perfis?.nome_exibicao, n.livros?.titulo, n.tipo, n.pagina, n.referencia, n.texto]))
       baixarCsv(`bereanos-presencas-${hoje}.csv`, ['encontro', 'livro', 'membro'],
         ((pres.data ?? []) as any[]).map((p) => [p.encontros?.data ? quando(p.encontros.data) : '', p.encontros?.livros?.titulo, p.perfis?.nome_exibicao]))
-      avisar('Três planilhas baixadas')
+      if (!compras.error) {
+        const v = (c?: number | null) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','))
+        baixarCsv(`bereanos-compras-livros-${hoje}.csv`, ['livro', 'membro', 'situação', 'valor (R$)', 'pago em', 'forma', 'entregue', 'observação'],
+          ((compras.data ?? []) as any[]).map((c) => [c.livros?.titulo, c.perfis?.nome_exibicao, c.situacao === 'nao_precisa' ? 'não precisa' : c.situacao, v(c.valor_centavos ?? c.livros?.preco_centavos), c.pago_em, c.forma, c.entregue ? 'sim' : 'não', c.observacao]))
+      }
+      avisar(compras.error ? 'Três planilhas baixadas' : 'Quatro planilhas baixadas')
     } catch {
       avisar('Não foi possível gerar o backup', 'erro')
     } finally {
@@ -630,7 +639,7 @@ function ConfigClube({ livro, resumo, adminId, onAbrirIndicacoes }: { livro: Liv
 
       <div className="cartao p-5">
         <h2 className="titulo-secao">Backup</h2>
-        <p className="legenda mt-1 mb-3">Baixa três planilhas (CSV, abre no Excel): registros de leitura, anotações do mural e presenças nos encontros. As anotações privadas de cada membro não entram.</p>
+        <p className="legenda mt-1 mb-3">Baixa planilhas (CSV, abre no Excel): registros de leitura, anotações do mural, presenças nos encontros e compras dos livros. As anotações privadas de cada membro não entram.</p>
         <button onClick={backup} disabled={baixando} className="botao-secundario flex items-center justify-center gap-2">
           <Icone nome="baixar" className="w-4 h-4" /> {baixando ? 'Gerando…' : 'Baixar backup'}
         </button>

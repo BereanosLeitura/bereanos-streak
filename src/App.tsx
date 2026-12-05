@@ -408,7 +408,7 @@ function Aplicativo() {
           />
         )}
         {aba === 'notas' && (
-          <Notas key={JSON.stringify(notasInicial)} perfil={perfil} livro={livro} inicial={notasInicial} onCompartilhar={(n) => ir('compartilhar', { modo: 'texto', tipo: n.tipo, texto: n.texto, pagina: n.pagina, autor: n.autor })} />
+          <Notas key={JSON.stringify(notasInicial)} perfil={perfil} livro={livro} inicial={notasInicial} onCompartilhar={(n) => ir('compartilhar', { modo: 'texto', tipo: n.tipo, texto: n.texto, pagina: n.pagina, autor: n.autor, referencia: n.referencia ?? null })} />
         )}
         {aba === 'compartilhar' && (
           <Compartilhar key={JSON.stringify(preCarga) + (livroCompartilhar?.id ?? '')} perfil={perfil} livro={livroCompartilhar ?? livro} preCarga={preCarga} />

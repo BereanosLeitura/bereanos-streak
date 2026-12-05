@@ -9,8 +9,12 @@ import Icone from './Icone'
 
 interface Resposta { id: string; membro_id: string; texto: string; created_at: string; perfis: { nome_exibicao: string } | null }
 
-export default function RespostasMural({ anotacaoId, perfil, autorNota }: { anotacaoId: string; perfil: Perfil; autorNota: string }) {
-  const [qtd, setQtd] = useState<number | null>(null)
+/**
+ * qtdInicial: contagem já buscada pelo mural (uma busca para todas as anotações).
+ * Sem ela (undefined), o componente conta sozinho; null = ainda carregando.
+ */
+export default function RespostasMural({ anotacaoId, perfil, autorNota, qtdInicial }: { anotacaoId: string; perfil: Perfil; autorNota: string; qtdInicial?: number | null }) {
+  const [qtd, setQtd] = useState<number | null>(qtdInicial ?? null)
   const [aberto, setAberto] = useState(false)
   const [lista, setLista] = useState<Resposta[] | null>(null)
   const [texto, setTexto] = useState('')
@@ -18,9 +22,10 @@ export default function RespostasMural({ anotacaoId, perfil, autorNota }: { anot
   const avisar = useAviso()
 
   useEffect(() => {
+    if (qtdInicial !== undefined) { setQtd(qtdInicial); return }
     supabase.from('respostas_mural').select('id', { count: 'exact', head: true }).eq('anotacao_id', anotacaoId)
       .then(({ count, error }) => setQtd(error ? null : count ?? 0))
-  }, [anotacaoId])
+  }, [anotacaoId, qtdInicial])
 
   // conversa aberta ao vivo: respostas novas aparecem sem recarregar (0020)
   useEffect(() => {

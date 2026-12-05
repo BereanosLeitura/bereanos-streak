@@ -14,7 +14,8 @@ import {
 } from '../lib/cartoes'
 import type { LivroAtivo } from './Inicio'
 import { calcularPanorama, calcularRetrospectiva, type Panorama, type Retrospectiva } from '../lib/infograficos'
-import { contar, formatarData } from '../lib/estatisticas'
+import { chaveDia, contar, formatarData } from '../lib/estatisticas'
+import { useCorDaCapa } from '../lib/corCapa'
 import { entreAspas } from '../lib/regras'
 import { buscarConclusoes } from '../lib/pendentes'
 const HASHTAGS = '#ClubeDoLivroBereanos #Leitura #Livros'
@@ -27,6 +28,7 @@ export interface PreCarga {
   pagina?: number | null
   modeloLeitura?: ModeloLeitura
   autor?: string | null // quem escreveu a anotação (quando não é você)
+  referencia?: string | null // referência bíblica da anotação
 }
 
 interface Props {
@@ -35,7 +37,7 @@ interface Props {
   preCarga: PreCarga | null
 }
 
-interface NotaResumo { id: string; tipo: TipoTexto; texto: string; pagina: number | null }
+interface NotaResumo { id: string; tipo: TipoTexto; texto: string; pagina: number | null; referencia?: string | null }
 
 type Aba = 'texto' | 'modelo' | 'ajustes'
 
@@ -87,6 +89,8 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
   const [tipo, setTipo] = useState<TipoTexto>(preCarga?.tipo ?? rascunhoInicial?.tipo ?? 'trecho')
   const [texto, setTexto] = useState(preCarga?.texto ?? rascunhoInicial?.texto ?? '')
   const [pagina, setPagina] = useState(preCarga?.pagina ? String(preCarga.pagina) : rascunhoInicial?.pagina ?? '')
+  const [referencia, setReferencia] = useState(preCarga?.referencia ?? '')
+  const corLivro = useCorDaCapa(livro.capa_url)
   const [mostrarNome, setMostrarNome] = useState(true)
   // o nome no cartão de frase é de quem escreveu: você, ou o membro do mural
   const [autorTexto, setAutorTexto] = useState(preCarga?.autor ?? perfil.nome_exibicao)
@@ -150,7 +154,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
   }
 
   useEffect(() => {
-    supabase.from('anotacoes').select('id, tipo, texto, pagina').eq('membro_id', perfil.id).eq('livro_id', livro.id)
+    supabase.from('anotacoes').select('id, tipo, texto, pagina, referencia').eq('membro_id', perfil.id).eq('livro_id', livro.id)
       .order('created_at', { ascending: false }).limit(40)
       .then(({ data }) => setNotas((data ?? []) as NotaResumo[]))
     if (livro.capa_url) carregarImagem(livro.capa_url).then(setCapa).catch(() => setCapa(null))
@@ -208,6 +212,11 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
   useEffect(() => { if (parte > partes.length - 1) setParte(0) }, [partes.length])
 
   const semana = leitura.semana.map((d) => ({ rotulo: d.rotulo, paginas: d.paginas }))
+  // tempo lido hoje: sessões de foco e tempo informado à mão
+  const hojeChave = chaveDia(new Date())
+  const minutosHoje = leitura.sessoes.filter((s) => chaveDia(s.fim) === hojeChave).reduce((a, s) => a + s.duracao_minutos, 0) +
+    leitura.registros.filter((r) => r.origem === 'manual' && r.tempo_minutos && chaveDia(r.registrado_em) === hojeChave).reduce((a, r) => a + (r.tempo_minutos ?? 0), 0)
+  const encontroValido = !!livro.encontro_em && new Date(livro.encontro_em).getTime() > Date.now() - 6 * 3_600_000
   const capaVisivel = mostrarCapa && mostrarLivro && !!capa
   const capaBaixa = !!capa && Math.min(capa.naturalWidth, capa.naturalHeight * 0.66) < 420
   const dadosLeitura = {
@@ -227,6 +236,9 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
     mostrarCapa: capaVisivel,
     capaLado,
     semana,
+    corLivro,
+    encontro: livro.encontro_em ? { em: livro.encontro_em, local: livro.encontro_local ?? null } : null,
+    hoje: { paginas: leitura.paginasHoje, minutos: minutosHoje, meta: perfil.meta_diaria_paginas ?? 10 },
     retro: retro ? {
       paginas: retro.paginas,
       dias: retro.dias,
@@ -303,6 +315,14 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
         return `Minha leitura de${de} em números: ${leitura.pct}% lido, página ${leitura.paginasLivro} de ${livro.paginas_totais}${livro.paginas_totais - leitura.paginasLivro > 0 ? `, ${contar(livro.paginas_totais - leitura.paginasLivro, 'página falta', 'páginas faltam')}` : ''}. Clube do Livro Bereanos.`
       case 'marcador':
         return `O marcador está na página ${leitura.paginasLivro} de${de}. Uma página por vez, com o Clube do Livro Bereanos.`
+      case 'comecei':
+        return `Comecei a ler${nomeLivro ? ` ${nomeLivro}` : ' o livro do ciclo'}, com o Clube do Livro Bereanos. ${livro.paginas_totais} páginas pela frente.`
+      case 'convite':
+        return livro.encontro_em
+          ? `Encontro do Clube do Livro Bereanos${nomeLivro ? ` sobre ${nomeLivro}` : ''}: ${new Date(livro.encontro_em).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${livro.encontro_local ? `, ${livro.encontro_local}` : ''}.`
+          : ''
+      case 'hoje':
+        return `Hoje li ${contar(leitura.paginasHoje, 'página', 'páginas')}${nomeLivro ? ` de ${nomeLivro}` : ''}. Uma página por vez, com o Clube do Livro Bereanos.`
       case 'terminei':
         return `Terminei de ler${nomeLivro ? ` ${nomeLivro}` : ' mais um livro'}. ${livro.paginas_totais} páginas com o Clube do Livro Bereanos.`
       default:
@@ -315,6 +335,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
       await desenharTexto(canvas, modelo as ModeloTexto, f, {
         fonteCartao, tipo, texto: partes[indiceParte], fonte, nome: mostrarNome ? autorTexto : null, foto, ajuste, versao: v,
         capa: mostrarLivro ? capa : null,
+        referencia: referencia.trim() || null,
         parte: partes.length > 1 ? { i: indiceParte + 1, n: partes.length } : undefined
       })
     } else if (transparente) {
@@ -332,7 +353,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
   }
   // o que muda o desenho das miniaturas (o enquadramento da foto fica de fora: mudaria a cada gesto)
   const chaveMiniaturas = JSON.stringify([modo, formato, tipo, partes[parteAtual], fonte, mostrarNome, autorTexto, mostrarLivro, !!capa, capaVisivel, capaLado, foto?.src.length ?? 0,
-    fonteCartao, versoes, transparente, corAdesivo, leitura.pct, leitura.paginasSemana, leitura.seq.dias, !!retro, !!panorama, leitura.carregando])
+    fonteCartao, versoes, transparente, corAdesivo, corLivro, referencia, leitura.paginasHoje, leitura.pct, leitura.paginasSemana, leitura.seq.dias, !!retro, !!panorama, leitura.carregando])
   function escolherModelo(id: string) {
     if (modo === 'texto') setModeloTexto(id as ModeloTexto)
     else { escolheuModelo.current = true; setModeloLeitura(id as ModeloLeitura) }
@@ -368,7 +389,8 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
       .filter((m) => m.id !== (modo === 'texto' ? modeloTexto : modeloLeitura))
       .filter((m) => modo === 'texto' ? !MODELOS_COM_FOTO.includes(m.id as ModeloTexto) || !!foto : m.id !== 'foto-leitura' || !!foto)
       // modelos que hoje sairiam bloqueados ficam fora do sorteio
-      .filter((m) => modo === 'texto' || !((m.id === 'terminei' && !terminouEste) || (m.id === 'constancia' && leitura.seq.dias === 0) || (m.id === 'semana' && leitura.paginasSemana === 0)))
+      .filter((m) => modo === 'texto' || !((m.id === 'terminei' && !terminouEste) || (m.id === 'constancia' && leitura.seq.dias === 0) || (m.id === 'semana' && leitura.paginasSemana === 0) ||
+        (m.id === 'convite' && !encontroValido) || (m.id === 'hoje' && leitura.paginasHoje === 0)))
     if (!lista.length) return
     const m = lista[Math.floor(Math.random() * lista.length)]
     if (modo === 'texto') setModeloTexto(m.id as ModeloTexto)
@@ -415,7 +437,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
       }
     }, espera)
     return () => { cancelado = true; clearTimeout(t); clearTimeout(preparar) }
-  }, [modo, formato, modeloTexto, modeloLeitura, tipo, partes, parteAtual, fonte, mostrarNome, autorTexto, mostrarLivro, foto, capa, ajuste, versao,
+  }, [modo, formato, modeloTexto, modeloLeitura, tipo, partes, parteAtual, fonte, mostrarNome, autorTexto, mostrarLivro, foto, capa, ajuste, versao, corLivro, referencia, leitura.paginasHoje,
       leitura.carregando, leitura.pct, leitura.seq.dias, leitura.paginasSemana, fundo, corAdesivo, retro, panorama, fonteCartao, capaVisivel, capaLado])
 
   // ----- gestos na prévia: arrastar move a foto, pinça ou rodinha dão zoom -----
@@ -495,6 +517,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
     setTexto(n.texto)
     setAutorTexto(perfil.nome_exibicao)
     setPagina(n.pagina ? String(n.pagina) : '')
+    setReferencia(n.referencia ?? '')
     setParte(0)
     setLegendaEditada(false)
   }
@@ -607,6 +630,8 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
     : modeloLeitura === 'constancia' && leitura.seq.dias === 0 ? 'Você ainda não tem dias seguidos. Registre uma leitura hoje para começar.'
     : modeloLeitura === 'retrospectiva' && retro && retro.dias === 0 ? 'Você ainda não registrou leitura neste livro.'
     : modeloLeitura === 'semana' && leitura.paginasSemana === 0 ? 'Nenhuma página registrada nesta semana ainda.'
+    : modeloLeitura === 'convite' && !encontroValido ? 'O convite aparece quando o admin marcar a data do próximo encontro.'
+    : modeloLeitura === 'hoje' && leitura.paginasHoje === 0 ? 'Registre a leitura de hoje para montar esta imagem.'
     : null
   const podeGerar = modo === 'leitura' ? !bloqueio && !leitura.carregando : texto.trim().length > 0
   const liberado = podeGerar && !(precisaFoto && !foto)
@@ -718,6 +743,8 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
               )}
             </div>
 
+            <input value={referencia} onChange={(e) => { setReferencia(e.target.value); setLegendaEditada(false) }} maxLength={80}
+              aria-label="Referência bíblica (opcional)" placeholder="Referência bíblica (opcional), ex.: Atos 17:11" className="campo !py-2 text-[15px]" />
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2 text-sm text-texto/70 dark:text-bege/70 shrink-0">
                 Página
@@ -764,7 +791,7 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
               chave={chaveMiniaturas} desenhar={desenharMiniatura} onEscolher={escolherModelo}
             />
             <div className="flex flex-wrap items-center gap-2 mt-3">
-              {!transparente && listaVersoes.length > 1 && listaVersoes.map((nome, i) => (
+              {!transparente && listaVersoes.length > 1 && listaVersoes.map((nome, i) => (nome === 'Cor do livro' && !corLivro) ? null : (
                 <button key={nome} onClick={() => escolherVersao(i)} aria-pressed={versao === i} className={`chip !px-3 text-[13px] ${versao === i ? 'chip-ativo' : ''}`}>{nome}</button>
               ))}
               <button onClick={sortearModelo} className="botao-texto ml-auto py-1.5" title="Escolhe outro modelo e versão ao acaso">Sortear</button>

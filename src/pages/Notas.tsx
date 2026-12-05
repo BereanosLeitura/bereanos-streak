@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { guardarTela, lerTela } from '../lib/cacheTela'
 import { supabase, type Perfil } from '../lib/supabase'
 import { apagarComDesfazer, useAviso } from '../components/Toast'
 import Icone, { type NomeIcone } from '../components/Icone'
@@ -64,13 +66,13 @@ export interface FiltroInicialNotas {
   todosLivros?: boolean
 }
 
-type Filtro = Tipo | 'todas' | 'favoritas' | 'escrituras' | 'destaques'
+type Filtro = Tipo | 'todas' | 'favoritas' | 'escrituras' | 'destaques' | 'encontro'
 
 interface Props {
   perfil: Perfil
   livro: LivroAtivo
   inicial?: FiltroInicialNotas | null
-  onCompartilhar: (n: { tipo: Tipo; texto: string; pagina: number | null; autor: string }) => void
+  onCompartilhar: (n: { tipo: Tipo; texto: string; pagina: number | null; autor: string; referencia?: string | null }) => void
 }
 
 export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props) {
@@ -103,8 +105,11 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
   useEffect(() => {
     supabase.from('anotacoes').select('id', { count: 'exact', head: true }).eq('livro_id', livro.id).eq('compartilhada', true)
       .then(({ count }) => setQtdMural(count ?? null))
-  }, [livro.id, notas])
+  }, [livro.id, vista])
   const leitura = useMinhaLeitura(perfil, livro)
+  const [menu, setMenu] = useState<string | null>(null) // ações extras abertas num cartão
+  // respostas do mural contadas de uma vez (antes era uma busca por anotação)
+  const [qtdRespostas, setQtdRespostas] = useState<Map<string, number> | null | 'erro'>(null)
   // página em que a pessoa está (null enquanto carrega: protege por garantia)
   const minhaPagina = leitura.carregando ? 0 : leitura.paginasLivro >= livro.paginas_totais ? null : leitura.paginasLivro
   const avisar = useAviso()
@@ -155,13 +160,25 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
   }, [])
 
   const buscaGeral = todosLivros && vista === 'minhas'
-  useEffect(() => { carregar() }, [livro.id, vista, buscaGeral])
+  // ao voltar para a aba ou trocar Minhas/Mural, a lista de antes aparece na hora e se atualiza por trás
+  const chaveNotas = `notas:${perfil.id}:${livro.id}:${vista}:${buscaGeral}`
+  useEffect(() => {
+    const guardadas = lerTela<Nota[]>(chaveNotas)
+    if (guardadas) { setNotas(guardadas); carregar(true) } else carregar()
+  }, [chaveNotas])
+  useEffect(() => { if (notas) guardarTela(chaveNotas, notas) }, [notas])
 
   // reações das anotações que estão na tela do mural
   const idsMural = vista === 'mural' ? (notas ?? []).map((n) => n.id).join(',') : ''
   async function carregarReacoes() {
     const ids = idsMural ? idsMural.split(',') : []
     if (!ids.length) { setReacoes(new Map()); return }
+    supabase.from('respostas_mural').select('anotacao_id').in('anotacao_id', ids).then(({ data, error }) => {
+      if (error) return setQtdRespostas('erro')
+      const m = new Map<string, number>()
+      for (const r of (data ?? []) as { anotacao_id: string }[]) m.set(r.anotacao_id, (m.get(r.anotacao_id) ?? 0) + 1)
+      setQtdRespostas(m)
+    })
     const { data, error } = await supabase.from('reacoes_mural').select('anotacao_id, membro_id, tipo').in('anotacao_id', ids)
     if (error) { setReacoesOk(false); return } // banco ainda sem a 0021
     setReacoesOk(true)
@@ -241,7 +258,8 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
     try { r = JSON.parse(localStorage.getItem(chaveRascunho) ?? 'null') } catch { r = null }
     setTipo(r?.tipo ?? 'trecho')
     setTexto(r?.texto ?? '')
-    setPagina(r?.pagina ?? '')
+    // sem rascunho, a página já vem com a página em que a pessoa está
+    setPagina(r?.pagina || (!leitura.carregando && leitura.paginasLivro > 0 ? String(Math.min(leitura.paginasLivro, livro.paginas_totais)) : ''))
     setReferencia(r?.referencia ?? '')
     setComentario((r as any)?.comentario ?? '')
     setNoMural(r?.noMural ?? false)
@@ -258,7 +276,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
     setNoMural(n.compartilhada)
     original.current = JSON.stringify([n.tipo, n.texto.trim(), n.pagina ? String(n.pagina) : '', (n.referencia ?? '').trim(), (n.comentario ?? '').trim(), n.compartilhada])
     setConfirmarFechar(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setMenu(null)
   }
 
   async function salvar() {
@@ -277,7 +295,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
     if (!editor.id) { try { localStorage.removeItem(chaveRascunho) } catch { /* ok */ } }
     setRecuperado(false)
     setEditor(null)
-    carregar()
+    carregar(true) // atualiza no lugar, sem a lista sumir
   }
 
   async function alternarDestaque(n: Nota) {
@@ -350,14 +368,22 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
   const visiveis = useMemo(() => {
     const termo = busca.trim().toLowerCase()
     let l = (notas ?? []).filter((n) =>
-      (filtro === 'todas' || (filtro === 'favoritas' ? n.favorita : filtro === 'escrituras' ? !!n.referencia : filtro === 'destaques' ? destaques.has(n.id) : n.tipo === filtro)) &&
+      (filtro === 'todas' || (filtro === 'favoritas' ? n.favorita : filtro === 'escrituras' ? !!n.referencia : filtro === 'destaques' ? destaques.has(n.id) : filtro === 'encontro' ? (reacoes.get(n.id)?.encontro ?? 0) > 0 : n.tipo === filtro)) &&
       (!termo || n.texto.toLowerCase().includes(termo) || (n.comentario ?? '').toLowerCase().includes(termo) || (n.referencia ?? '').toLowerCase().includes(termo) ||
         (n.livro_titulo ?? '').toLowerCase().includes(termo) || (vista === 'mural' && n.nome.toLowerCase().includes(termo)))
     )
     if (ordem === 'pagina') l = [...l].sort((a, b) => (a.pagina ?? 99999) - (b.pagina ?? 99999))
     else if (ordem === 'antigas') l = [...l].reverse()
+    // "Para o encontro": as mais marcadas pelo grupo primeiro
+    if (filtro === 'encontro') l = [...l].sort((a, b) => (reacoes.get(b.id)?.encontro ?? 0) - (reacoes.get(a.id)?.encontro ?? 0))
+    // procurando em todos os livros: juntas por livro, na ordem em que aparecem
+    if (buscaGeral && ordem !== 'pagina') {
+      const ordemLivro = new Map<string, number>()
+      l.forEach((n) => { if (!ordemLivro.has(n.livro_id)) ordemLivro.set(n.livro_id, ordemLivro.size) })
+      l = [...l].sort((a, b) => ordemLivro.get(a.livro_id)! - ordemLivro.get(b.livro_id)!)
+    }
     return l
-  }, [notas, filtro, busca, ordem, vista, destaques])
+  }, [notas, filtro, busca, ordem, vista, destaques, reacoes, buscaGeral])
 
   const ocultasAFrente = vista === 'mural' ? visiveis.filter((n) => !revelados.has(n.id) && aFrente(n, perfil.id, minhaPagina)).length : 0
 
@@ -369,7 +395,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
 
   const filtros: Filtro[] = vista === 'minhas'
     ? ['todas', 'favoritas', 'trecho', 'reflexao', 'pergunta', 'aplicacao', 'escrituras']
-    : ['todas', 'destaques', 'trecho', 'reflexao', 'pergunta', 'aplicacao', 'escrituras']
+    : ['todas', ...(reacoesOk ? ['encontro' as Filtro] : []), 'destaques', 'trecho', 'reflexao', 'pergunta', 'aplicacao', 'escrituras']
   // mapa do livro: anotações deste livro com página, para ver onde a leitura rendeu mais
   const mapa = useMemo(() => (notas ?? []).filter((n) => n.livro_id === livro.id && n.membro_id === perfil.id && !!n.pagina && n.pagina <= livro.paginas_totais), [notas])
   const trechoMaisAnotado = useMemo(() => {
@@ -380,7 +406,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
     return q >= 2 ? f.toLowerCase() : null
   }, [mapa])
   const filtroSemResultado = filtro !== 'todas' && (notas?.length ?? 0) > 0
-  const ROTULO_FILTRO: Record<string, string> = { todas: 'Todas', favoritas: 'Favoritas', escrituras: 'Com referência bíblica', destaques: 'Destaques do clube' }
+  const ROTULO_FILTRO: Record<string, string> = { todas: 'Todas', favoritas: 'Favoritas', escrituras: 'Com referência bíblica', destaques: 'Destaques do clube', encontro: 'Para o encontro' }
 
   return (
     <div className="min-h-screen px-5 pt-8 pb-28">
@@ -399,8 +425,10 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
           )}
         </div>
 
-        {editor && (
-          <div className="cartao p-5 mt-5 animate-subir-suave">
+        {/* editor num painel que sobe de baixo: a lista fica onde estava */}
+        {editor && createPortal(
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-3" onClick={fecharEditor}>
+          <div className="cartao w-full max-w-md max-h-[92vh] overflow-y-auto p-5 rounded-b-none sm:rounded-b-2xl animate-subir-suave" role="dialog" aria-modal="true" aria-label={editor.id ? 'Editar anotação' : 'Nova anotação'} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="titulo-secao">{editor.id ? 'Editar anotação' : 'Nova anotação'}</h2>
               {confirmarFechar
@@ -467,6 +495,8 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
               <button onClick={fecharEditor} className="botao-secundario">{confirmarFechar ? 'Descartar alterações' : 'Cancelar'}</button>
             </div>
           </div>
+          </div>,
+          document.body
         )}
 
         <div className="grid grid-cols-2 p-1 rounded-xl bg-marinho/[0.06] dark:bg-bege/[0.06] mt-6" role="tablist">
@@ -596,11 +626,13 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
             // em "Por página", um título a cada 25 páginas ajuda a achar o trecho
             const grupo = ordem === 'pagina' ? faixaDePaginas(n.pagina) : null
             const novoGrupo = grupo !== null && (i === 0 || faixaDePaginas(visiveis[i - 1].pagina) !== grupo)
+            const novoLivro = buscaGeral && ordem !== 'pagina' && (i === 0 || visiveis[i - 1].livro_id !== n.livro_id)
             return (
               <Fragment key={n.id}>
               {novoGrupo && <li className="pt-2 text-xs font-semibold uppercase tracking-[.14em] text-dourado-escuro dark:text-dourado" aria-hidden="true">{grupo}</li>}
+              {novoLivro && <li className="pt-3 font-serif text-lg text-marinho dark:text-bege border-b border-dourado/30 pb-1">{n.livro_titulo ?? 'Livro'}</li>}
               <li className={`cartao p-4 ${(n.favorita && vista === 'minhas') || (vista === 'mural' && destaques.has(n.id)) ? 'border-dourado/45' : ''}`}>
-                {buscaGeral && n.livro_titulo && <p className="text-[11px] font-semibold text-texto/65 dark:text-bege/55 mb-1 truncate">{n.livro_titulo}</p>}
+                {buscaGeral && ordem === 'pagina' && n.livro_titulo && <p className="text-[11px] font-semibold text-texto/65 dark:text-bege/55 mb-1 truncate">{n.livro_titulo}</p>}
                 {vista === 'mural' && destaques.has(n.id) && <p className="text-[11px] font-semibold text-dourado-escuro dark:text-dourado mb-1">Destaque do clube</p>}
                 <div className="flex items-center gap-2 text-sm text-dourado-escuro dark:text-dourado mb-2">
                   <Icone nome={TIPOS[n.tipo].icone} className="w-4 h-4" />
@@ -642,14 +674,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
                     {/* anotação protegida contra spoiler não vira imagem antes de ser revelada */}
                     {!protegida && <BotaoIcone icone="copiar" rotulo="Copiar texto" onClick={() => copiarUma(n)} />}
                     {!protegida && <BotaoIcone icone="imagem" rotulo="Criar imagem para compartilhar" onClick={() => onCompartilhar({ ...n, autor: n.membro_id === perfil.id ? perfil.nome_exibicao : n.nome })} />}
-                    {minha && (
-                      <>
-                        <BotaoIcone icone="pena" rotulo="Editar" onClick={() => abrirEdicao(n)} />
-                        <BotaoIcone icone="grupo" rotulo={n.compartilhada ? 'Tirar do mural' : 'Pôr no mural'} ativo={n.compartilhada}
-                          onClick={() => atualizar(n, { compartilhada: !n.compartilhada }, n.compartilhada ? 'Agora só você vê' : 'Posta no mural')} />
-                        <BotaoIcone icone="lixeira" rotulo="Apagar anotação" perigo onClick={() => excluir(n)} />
-                      </>
-                    )}
+                    {minha && <BotaoIcone icone="reticencias" rotulo="Mais ações" ativo={menu === n.id} expandido={menu === n.id} onClick={() => setMenu(menu === n.id ? null : n.id)} />}
                     {vista === 'mural' && perfil.role === 'admin' && (
                       <button onClick={() => alternarDestaque(n)} aria-label={destaques.has(n.id) ? 'Tirar dos destaques' : 'Destacar para o clube'} title={destaques.has(n.id) ? 'Tirar dos destaques' : 'Destacar para o clube'}
                         className={`p-1.5 ${destaques.has(n.id) ? 'text-dourado' : 'text-texto/65 dark:text-bege/55 hover:text-dourado'}`}>
@@ -663,6 +688,14 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
                     ))}
                   </div>
                 </div>
+                {minha && menu === n.id && (
+                  <div className="flex flex-wrap gap-2 mt-3 animate-subir-suave">
+                    <button onClick={() => abrirEdicao(n)} className="chip !px-3 text-[13px] flex items-center gap-1.5"><Icone nome="pena" className="w-4 h-4" /> Editar</button>
+                    <button onClick={() => { setMenu(null); atualizar(n, { compartilhada: !n.compartilhada }, n.compartilhada ? 'Agora só você vê' : 'Posta no mural') }}
+                      className="chip !px-3 text-[13px] flex items-center gap-1.5"><Icone nome="grupo" className="w-4 h-4" /> {n.compartilhada ? 'Tirar do mural' : 'Pôr no mural'}</button>
+                    <button onClick={() => { setMenu(null); excluir(n) }} className="chip !px-3 text-[13px] flex items-center gap-1.5 hover:!border-red-700/50 hover:!text-red-700 dark:hover:!text-red-400"><Icone nome="lixeira" className="w-4 h-4" /> Apagar</button>
+                  </div>
+                )}
                 {vista === 'mural' && !protegida && reacoesOk && (
                   <div className="flex flex-wrap gap-1.5 mt-3">
                     {(['ajudou', 'encontro'] as TipoReacao[]).map((t) => {
@@ -679,7 +712,8 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
                     })}
                   </div>
                 )}
-                {vista === 'mural' && !protegida && <RespostasMural anotacaoId={n.id} perfil={perfil} autorNota={n.membro_id} />}
+                {vista === 'mural' && !protegida && <RespostasMural anotacaoId={n.id} perfil={perfil} autorNota={n.membro_id}
+                  qtdInicial={qtdRespostas === 'erro' ? undefined : qtdRespostas === null ? null : (qtdRespostas.get(n.id) ?? 0)} />}
               </li>
               </Fragment>
             )
@@ -720,9 +754,9 @@ function ComDestaque({ texto, termo }: { texto: string; termo: string }) {
   return <>{partes}</>
 }
 
-function BotaoIcone({ icone, rotulo, onClick, ativo, perigo }: { icone: NomeIcone; rotulo: string; onClick: () => void; ativo?: boolean; perigo?: boolean }) {
+function BotaoIcone({ icone, rotulo, onClick, ativo, perigo, expandido }: { icone: NomeIcone; rotulo: string; onClick: () => void; ativo?: boolean; perigo?: boolean; expandido?: boolean }) {
   return (
-    <button onClick={onClick} aria-label={rotulo} title={rotulo}
+    <button onClick={onClick} aria-label={rotulo} title={rotulo} aria-expanded={expandido}
       className={`p-2.5 -m-0.5 rounded-lg transition-colors ${
         ativo ? 'text-dourado-escuro dark:text-dourado' : perigo ? 'text-texto/65 dark:text-bege/55 hover:text-red-700 dark:hover:text-red-400' : 'text-texto/65 dark:text-bege/55 hover:text-dourado-escuro dark:hover:text-dourado'
       }`}>
