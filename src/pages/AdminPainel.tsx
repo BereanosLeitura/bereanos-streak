@@ -18,6 +18,7 @@ import { resumoDoCiclo, mensagemDaSemana, type ResumoCiclo } from '../lib/painel
 import { BarraBrilho } from '../components/BarraBrilho'
 import RelatorioCiclo from '../components/RelatorioCiclo'
 import ComprasLivros from '../components/admin/ComprasLivros'
+import LeiturasAnteriores from '../components/admin/LeiturasAnteriores'
 import type { LivroAtivo } from './Inicio'
 
 interface Props {
@@ -496,6 +497,7 @@ function Membros({ livroId, adminId, resumo }: { livroId: string | null; adminId
                         <a href={`https://wa.me/?text=${encodeURIComponent(mensagem.texto)}`} target="_blank" rel="noopener" className="botao-texto">Enviar pelo WhatsApp</a>
                       </div>
                     )}
+                    <LeiturasAnteriores membroId={m.id} nome={m.nome_exibicao} />
                     <p className="text-[11px] text-texto/65 dark:text-bege/55">Suspender bloqueia o login sem apagar nada. Reavaliar a permanência de alguém é decisão do grupo (metade mais 1).</p>
                   </div>
                 )}
