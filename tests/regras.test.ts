@@ -7,6 +7,7 @@ import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDo
 import { contar, chaveDia, paginasEquivalentes, paginasPorDia, sequenciaAtual, maiorSequencia, diasAte, diaRelativo, rotulosMeses, gradeSemanas } from '../src/lib/estatisticas.ts'
 import { esquecerTelas, guardarTela, lerTela, momentoDaBusca, mudarTelas } from '../src/lib/cacheTela.ts'
 import { centavosDe, lembrete, mapaDeCompras, membrosDoLivro, pendenciasAntigas, reais, resumoCompras, type Compra } from '../src/lib/compras.ts'
+import { converterLayout } from '../src/lib/layoutInicio.ts'
 import { ROTEIRO_PADRAO, duracaoDoRoteiro } from '../src/lib/roteiro.ts'
 
 const dia = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return chaveDia(d) }
@@ -76,6 +77,22 @@ test('porcentagem lida: 100% só com a última página', () => {
   assert.equal(pctLido(0, 208), 0)
   assert.equal(pctLido(104, 208), 50)
   assert.equal(pctLido(10, 0), 0)
+})
+
+test('Início: escolha antiga de cartões continua valendo', () => {
+  // sem escolha: o padrão
+  assert.deepEqual(converterLayout(null).ordem, ['encontro', 'leitura', 'grupo', 'clube', 'atalhos'])
+  // ordem antiga: grupo no topo, mural antes de hoje
+  const antigo = { ordem: ['grupo', 'mural', 'hoje', 'destaque', 'semana', 'metas', 'encontro', 'atalhos'], ocultos: ['destaque', 'metas'] }
+  const c = converterLayout(antigo)
+  assert.deepEqual(c.ordem, ['grupo', 'clube', 'leitura', 'encontro', 'atalhos'])
+  // só escondeu parte de cada um: os cartões novos continuam à vista
+  assert.deepEqual(c.ocultos, [])
+  // escondeu hoje e semana: "Sua leitura" fica escondido
+  assert.deepEqual(converterLayout({ ordem: antigo.ordem, ocultos: ['hoje', 'semana', 'atalhos'] }).ocultos, ['leitura', 'atalhos'])
+  // escolha já no formato novo passa igual
+  const novo = { ordem: ['clube', 'encontro', 'leitura', 'grupo', 'atalhos'], ocultos: ['grupo'] }
+  assert.deepEqual(converterLayout(novo), novo)
 })
 
 test('sem palavra sozinha na última linha', () => {

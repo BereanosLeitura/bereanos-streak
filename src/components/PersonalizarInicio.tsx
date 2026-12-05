@@ -1,39 +1,16 @@
 import { createPortal } from 'react-dom'
 import Icone from './Icone'
+import { LAYOUT_PADRAO, NOMES_BLOCOS, converterLayout, type IdBlocoInicio, type LayoutInicio } from '../lib/layoutInicio'
 
 // Cada pessoa escolhe quais cartões aparecem no Início e em que ordem.
 // Guardado neste aparelho.
 
-export type IdBlocoInicio = 'encontro' | 'hoje' | 'destaque' | 'semana' | 'metas' | 'grupo' | 'mural' | 'atalhos'
-export interface LayoutInicio { ordem: IdBlocoInicio[]; ocultos: IdBlocoInicio[] }
-
-export const NOMES_BLOCOS: Record<IdBlocoInicio, string> = {
-  encontro: 'Próximo encontro',
-  hoje: 'Hoje e registro rápido',
-  destaque: 'Destaque do clube',
-  semana: 'Semana, ciclo e meses',
-  metas: 'Metas',
-  grupo: 'O grupo neste livro',
-  mural: 'Do mural',
-  atalhos: 'Próximas leituras e Encontro'
-}
-const PADRAO: LayoutInicio = { ordem: ['encontro', 'hoje', 'destaque', 'semana', 'metas', 'grupo', 'mural', 'atalhos'], ocultos: [] }
+export type { IdBlocoInicio, LayoutInicio } from '../lib/layoutInicio'
+const PADRAO = LAYOUT_PADRAO
 const CHAVE = 'bereanos-streak-inicio'
 
 export function layoutSalvo(): LayoutInicio {
-  try {
-    const v = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as LayoutInicio | null
-    if (!v) return PADRAO
-    // blocos removidos somem; blocos novos entram no lugar padrão deles
-    // (logo depois do bloco que vem antes na ordem padrão), não no fim da tela
-    const ordem = v.ordem.filter((id) => id in NOMES_BLOCOS)
-    PADRAO.ordem.forEach((id, i) => {
-      if (ordem.includes(id)) return
-      const antes = PADRAO.ordem.slice(0, i).reverse().find((x) => ordem.includes(x))
-      ordem.splice(antes ? ordem.indexOf(antes) + 1 : 0, 0, id)
-    })
-    return { ordem, ocultos: v.ocultos.filter((id) => id in NOMES_BLOCOS) }
-  } catch { return PADRAO }
+  try { return converterLayout(JSON.parse(localStorage.getItem(CHAVE) ?? 'null')) } catch { return { ...PADRAO } }
 }
 export function gravarLayout(l: LayoutInicio) {
   try { localStorage.setItem(CHAVE, JSON.stringify(l)) } catch { /* ok */ }

@@ -1,7 +1,7 @@
 import DocumentosClube from '../components/DocumentosClube'
 import { pctLido } from '../lib/regras'
 import AjustarFoto from '../components/AjustarFoto'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { formatarTempo, tempoManual } from '../lib/tempo'
 import { buscarConclusoes } from '../lib/pendentes'
 import { terminouLivro } from '../lib/regras'
@@ -63,6 +63,7 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
   const [abertas, setAbertas] = useState<Record<string, boolean>>(() => {
     try { return JSON.parse(localStorage.getItem('bereanos-streak-perfil-secoes') ?? '{}') } catch { return {} }
   })
+  const [verEstante, setVerEstante] = useState(false)
   function alternar(secao: string) {
     setAbertas((a) => {
       const novo = { ...a, [secao]: !a[secao] }
@@ -161,8 +162,17 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           </div>
         </div>
 
+        {/* Índice: leva direto a cada bloco */}
+        <nav className="grid grid-cols-3 gap-2 mt-5" aria-label="Partes do perfil">
+          {([['leitura', 'Leitura'], ['clube', 'Clube'], ['conta', 'Conta']] as const).map(([id, rotulo]) => (
+            <button key={id} onClick={() => document.getElementById(`perfil-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="chip !px-2 text-center">{rotulo}</button>
+          ))}
+        </nav>
+
+        <TituloBloco id="perfil-leitura">Sua leitura</TituloBloco>
         {/* Números */}
-        <section className="grid grid-cols-3 gap-px rounded-2xl overflow-hidden bg-dourado/15 mt-6 border border-dourado/15">
+        <section className="grid grid-cols-3 gap-px rounded-2xl overflow-hidden bg-dourado/15 mt-4 border border-dourado/15">
           {[
             [estat.paginas, estat.paginas === 1 ? 'página lida' : 'páginas lidas'],
             [minutosFoco >= 60 ? formatarTempo(minutosFoco) : minutosFoco, minutosFoco >= 60 ? 'de leitura' : 'min de leitura'],
@@ -181,38 +191,38 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           ))}
         </section>
 
-        {/* Atalhos: o que mais se usa fica no topo */}
-        <nav className="cartao mt-4 divide-y divide-marinho/[0.07] dark:divide-bege/[0.08]" aria-label="Mais opções">
-          <ItemMenu icone="calendario" rotulo={`Seu ano de leitura, ${new Date().getFullYear()}`} detalhe="retrospectiva com imagem para compartilhar" onClick={onAbrirAno} />
-          <ItemMenu icone="grafico" rotulo="Métricas" detalhe="seus números e os do grupo" onClick={onAbrirMetricas} />
-          <ItemMenu icone="alvo" rotulo="Minhas metas" onClick={onAbrirMetas} />
-          <ItemMenu icone="estante" rotulo="Próximas leituras" detalhe="indicar livros e ver o sorteio" onClick={onAbrirIndicacoes} />
-          <ItemMenu icone="livro" rotulo="Memória do clube" detalhe="a caminhada, livro a livro" onClick={onAbrirMemoria} />
-          <ItemMenu icone="lampada" rotulo="Como usar o app" onClick={onAbrirGuia} />
-          {perfil.role === 'admin' && <ItemMenu icone="engrenagem" rotulo="Painel do admin" detalhe="ciclo, membros e clube" onClick={onAbrirAdmin} />}
+        {/* O que é seu: ano, métricas e metas */}
+        <nav className="grid grid-cols-3 gap-2 mt-4" aria-label="Sua leitura">
+          <BotaoAtalho icone="calendario" rotulo={`Seu ano`} detalhe={String(new Date().getFullYear())} onClick={onAbrirAno} />
+          <BotaoAtalho icone="grafico" rotulo="Métricas" detalhe="você e o grupo" onClick={onAbrirMetricas} />
+          <BotaoAtalho icone="alvo" rotulo="Metas" detalhe="as suas" onClick={onAbrirMetas} />
         </nav>
 
-        {/* Horários */}
+        {/* Horários: a frase fica à vista; o mapa, ao tocar */}
         {registros !== null && (
-          <section className="cartao p-5 mt-6">
-            <CabecalhoRecolhivel titulo="Seus horários de leitura" aberto={!abertas.horariosFechado} onAlternar={() => alternar('horariosFechado')} semMargem />
-            {abertas.horariosFechado ? null : horarios.total < 5 ? (
+          <section className="cartao p-5 mt-4">
+            <CabecalhoRecolhivel titulo="Seus horários de leitura" aberto={!!abertas.horarios} onAlternar={() => alternar('horarios')} semMargem />
+            {horarios.total < 5 ? (
               <p className="legenda mt-2">Registre leituras em dias e horários diferentes e o mapa mostra quando você costuma ler.</p>
             ) : (
               <>
-                <p className="text-[15px] text-texto/80 dark:text-bege/80 mt-3 mb-4">
+                <p className="text-[15px] text-texto/80 dark:text-bege/80 mt-3">
                   Você lê mais {horarios.melhorBloco !== null && <strong className="text-marinho dark:text-bege">{BLOCOS[horarios.melhorBloco].frase}</strong>}
                   {horarios.melhorDia !== null && <>, e {horarios.melhorDia === 0 || horarios.melhorDia === 6 ? 'o' : 'a'} <strong className="text-marinho dark:text-bege">{DIAS_SEMANA[horarios.melhorDia]}</strong> é seu dia mais forte</>}.
                 </p>
-                <MapaDeHorarios mapa={horarios} />
-                <p className="text-xs text-texto/65 dark:text-bege/55 mt-3">Cor mais forte, mais páginas. Leituras lançadas para dias anteriores ficam de fora, porque não dizem a hora.</p>
+                {abertas.horarios && (
+                  <div className="mt-4 animate-subir-suave">
+                    <MapaDeHorarios mapa={horarios} />
+                    <p className="text-xs text-texto/65 dark:text-bege/55 mt-3">Cor mais forte, mais páginas. Leituras lançadas para dias anteriores ficam de fora, porque não dizem a hora.</p>
+                  </div>
+                )}
               </>
             )}
           </section>
         )}
 
         {/* Conquistas */}
-        {contagem && <section className="mt-8">
+        {contagem && <section className="mt-6">
           <CabecalhoRecolhivel titulo="Conquistas" detalhe={`${conquistadas} de ${catalogo.length}`} aberto={!!abertas.conquistas} onAlternar={() => alternar('conquistas')} />
           <div className="h-2 rounded-full bg-marinho/[0.07] dark:bg-bege/10 overflow-hidden mb-4">
             <div className="h-full barra-progresso rounded-full transition-all duration-700" style={{ width: `${catalogo.length ? (conquistadas / catalogo.length) * 100 : 0}%` }} />
@@ -276,18 +286,16 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           {abertas.conquistas && <button onClick={() => alternar('conquistas')} className="botao-texto">Recolher conquistas</button>}
         </section>}
 
-        {/* Documentos do clube (Sistema Institucional) */}
-        <DocumentosClube admin={perfil.role === 'admin'} />
-
+        <TituloBloco id="perfil-clube">O clube</TituloBloco>
         {/* Estante */}
-        <section className="mt-8">
+        <section className="mt-6">
           <div className="flex items-baseline justify-between mb-3">
             <h2 className="titulo-secao">Estante do clube</h2>
             <span className="legenda">{livros.length} {livros.length === 1 ? 'livro' : 'livros'}</span>
           </div>
           <p className="legenda -mt-2 mb-3">Toque num livro para ver seu histórico, suas anotações e o mural daquele ciclo.</p>
           <ul className="space-y-2.5">
-            {livros.map((l) => {
+            {(verEstante ? livros : livros.slice(0, 3)).map((l) => {
               const lidas = Math.min(l.paginas_totais, Math.floor((registros ?? []).filter((r) => r.livro_id === l.id).reduce((s, r) => s + paginasEquivalentes(r, ritmoNum), 0) + 1e-6))
               const p = pctLido(lidas, l.paginas_totais)
               return (
@@ -310,10 +318,25 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
               )
             })}
           </ul>
+          {livros.length > 3 && (
+            <button onClick={() => setVerEstante((v) => !v)} className="botao-texto mt-3">
+              {verEstante ? 'Mostrar só os 3 mais recentes' : `Ver todos os ${livros.length} livros`}
+            </button>
+          )}
         </section>
 
+        <nav className="cartao mt-4 divide-y divide-marinho/[0.07] dark:divide-bege/[0.08]" aria-label="O clube">
+          <ItemMenu icone="estante" rotulo="Próximas leituras" detalhe="indicar livros e ver o sorteio" onClick={onAbrirIndicacoes} />
+          <ItemMenu icone="livro" rotulo="Memória do clube" detalhe="a caminhada, livro a livro" onClick={onAbrirMemoria} />
+          {perfil.role === 'admin' && <ItemMenu icone="engrenagem" rotulo="Painel do admin" detalhe="ciclo, membros, livros e clube" onClick={onAbrirAdmin} />}
+        </nav>
+
+        {/* Documentos do clube (Sistema Institucional) */}
+        <DocumentosClube admin={perfil.role === 'admin'} />
+
+        <TituloBloco id="perfil-conta">Conta e ajustes</TituloBloco>
         {/* Dados */}
-        <section className="cartao p-5 mt-8">
+        <section className="cartao p-5 mt-4">
           <div className="flex items-baseline justify-between">
             <h2 className="titulo-secao">Seus dados</h2>
             {!editando && <button onClick={() => setEditando(true)} className="botao-texto">Editar</button>}
@@ -439,6 +462,10 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           </div>}
         </section>
 
+        <nav className="cartao mt-4" aria-label="Ajuda">
+          <ItemMenu icone="lampada" rotulo="Como usar o app" detalhe="o guia curto de boas-vindas" onClick={onAbrirGuia} />
+        </nav>
+
         <InstalarApp />
 
         <div className="mt-3"><TrocarSenha /></div>
@@ -447,6 +474,20 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
         </button>
       </div>
     </div>
+  )
+}
+
+function TituloBloco({ id, children }: { id: string; children: ReactNode }) {
+  return <h2 id={id} className="scroll-mt-4 mt-10 mb-1 text-xs font-semibold uppercase tracking-[.16em] text-dourado-escuro dark:text-dourado">{children}</h2>
+}
+
+function BotaoAtalho({ icone, rotulo, detalhe, onClick }: { icone: NomeIcone; rotulo: string; detalhe: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="cartao px-2 py-3 flex flex-col items-center gap-1.5 text-center hover:border-dourado/50 transition-colors">
+      <span className="w-9 h-9 rounded-full bg-dourado/10 text-dourado-escuro dark:text-dourado flex items-center justify-center"><Icone nome={icone} className="w-[18px] h-[18px]" /></span>
+      <span className="text-[14px] font-semibold text-marinho dark:text-bege leading-tight">{rotulo}</span>
+      <span className="text-[11px] text-texto/65 dark:text-bege/55 leading-tight">{detalhe}</span>
+    </button>
   )
 }
 

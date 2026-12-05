@@ -222,6 +222,10 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
   const [anotando, setAnotando] = useState(false)
   const [sessoesSemana, setSessoesSemana] = useState<{ fim: string; duracao_minutos: number }[]>([])
   const [metaPagina, setMetaPagina] = useState('')
+  const [verMeta, setVerMeta] = useState(false)
+  // − e + só aparecem em "Outro" (ou quando o tempo guardado não é um dos atalhos)
+  const [tempoFino, setTempoFino] = useState(() => !PRESETS.includes(config.foco))
+  const [permissao, setPermissao] = useState<NotificationPermission | 'indisponivel'>(() => { try { return 'Notification' in window ? Notification.permission : 'indisponivel' } catch { return 'indisponivel' } })
   const [, forcar] = useState(0)
   const pararSom = useRef<(() => void) | null>(null)
   // apagar 25 minutos de leitura com um toque só era fácil demais: pede o segundo toque
@@ -702,21 +706,22 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
           </p>
         </div>
 
-        <div className="my-8 flex items-center justify-center gap-5">
-          <button onClick={() => setDuracao((d) => Math.max(5, d - 5))} aria-label="Diminuir 5 minutos"
-            className="w-11 h-11 rounded-full border border-marinho/15 dark:border-bege/15 text-xl text-marinho dark:text-bege hover:border-dourado">−</button>
+        <div className="my-6 flex items-center justify-center gap-5">
+          {tempoFino && <button onClick={() => setDuracao((d) => Math.max(5, d - 5))} aria-label="Diminuir 5 minutos"
+            className="w-11 h-11 rounded-full border border-marinho/15 dark:border-bege/15 text-xl text-marinho dark:text-bege hover:border-dourado animate-subir-suave">−</button>}
           <div className="w-40">
             <p className="font-serif tabular text-[88px] leading-none text-marinho dark:text-bege">{duracao}</p>
             <p className="text-sm text-texto/65 dark:text-bege/55 mt-1">minutos</p>
           </div>
-          <button onClick={() => setDuracao((d) => Math.min(120, d + 5))} aria-label="Aumentar 5 minutos"
-            className="w-11 h-11 rounded-full border border-marinho/15 dark:border-bege/15 text-xl text-marinho dark:text-bege hover:border-dourado">+</button>
+          {tempoFino && <button onClick={() => setDuracao((d) => Math.min(120, d + 5))} aria-label="Aumentar 5 minutos"
+            className="w-11 h-11 rounded-full border border-marinho/15 dark:border-bege/15 text-xl text-marinho dark:text-bege hover:border-dourado animate-subir-suave">+</button>}
         </div>
 
-        <div className="flex justify-center gap-2 mb-6">
+        <div className="grid grid-cols-5 gap-1.5 mb-6">
           {PRESETS.map((m) => (
-            <button key={m} onClick={() => setDuracao(m)} className={`chip ${duracao === m ? 'chip-ativo' : ''}`}>{m} min</button>
+            <button key={m} onClick={() => { setDuracao(m); setTempoFino(false) }} aria-pressed={duracao === m && !tempoFino} className={`chip !px-0 text-[13px] ${duracao === m && !tempoFino ? 'chip-ativo' : ''}`}>{m} min</button>
           ))}
+          <button onClick={() => setTempoFino((v) => !v)} aria-pressed={tempoFino} className={`chip !px-0 text-[13px] ${tempoFino ? 'chip-ativo' : ''}`}>Outro</button>
         </div>
         </>) : (
           <div className="my-8">
@@ -725,6 +730,7 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
           </div>
         )}
 
+        <button onClick={iniciar} className="botao-primario text-lg">{config.modo === 'livre' ? 'Começar leitura livre' : `Começar ${duracao} min`}</button>
         {(() => {
           // Sugestões realistas de onde parar: o que cabe nesta sessão no seu ritmo,
           // a meta do dia e o marco da semana do plano do ciclo.
@@ -740,8 +746,15 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
             marco && ['Marco da semana', marco]
           ].filter(Boolean) as [string, number][])
             .filter(([, p], i, l) => p > atual && l.findIndex(([, q]) => q === p) === i)
+          if (!verMeta && !metaPagina) {
+            return (
+              <button onClick={() => setVerMeta(true)} className="mt-4 w-full flex items-center justify-center gap-2 text-sm text-texto/70 dark:text-bege/65 hover:text-dourado-escuro dark:hover:text-dourado">
+                <Icone nome="alvo" className="w-4 h-4 text-dourado" /> Definir até onde quer ler <span className="text-texto/55 dark:text-bege/45">(opcional)</span>
+              </button>
+            )
+          }
           return (
-            <div className="cartao p-4 mb-6 text-left">
+            <div className="cartao p-4 mt-4 text-left animate-subir-suave">
               <div className="flex items-center gap-3">
                 <Icone nome="alvo" className="w-5 h-5 text-dourado shrink-0" />
                 <label className="flex-1 text-sm text-texto/75 dark:text-bege/75" htmlFor="meta-sessao">
@@ -773,9 +786,9 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
           )
         })()}
 
-        <button onClick={iniciar} className="botao-primario text-lg">{config.modo === 'livre' ? 'Começar leitura livre' : `Começar ${duracao} min`}</button>
         <div className="flex justify-center gap-4 mt-3">
-          <button onClick={() => comecarPausa('curta')} className="botao-texto">Fazer uma pausa</button>
+          {/* pausa só faz sentido depois de ler um pouco */}
+          {deHoje.length > 0 && <button onClick={() => comecarPausa('curta')} className="botao-texto">Fazer uma pausa</button>}
           <button onClick={() => setAjustes((v) => !v)} className="botao-texto">{ajustes ? 'Fechar ajustes' : config.modo === 'pomodoro' ? 'Ajustes do Pomodoro' : 'Ajustes do aviso'}</button>
         </div>
 
@@ -803,6 +816,16 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
                 <span className="text-sm text-texto/75 dark:text-bege/75">Vibrar</span>
                 <input type="checkbox" checked={config.vibrar} onChange={(e) => setConfig({ vibrar: e.target.checked })} className="w-5 h-5 accent-[#B8912F]" />
               </label>
+              {'Notification' in window && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-texto/75 dark:text-bege/75">Aviso com o app fechado
+                    <span className="block text-xs text-texto/60 dark:text-bege/50">{permissao === 'granted' ? 'Permitido' : permissao === 'denied' ? 'Bloqueado: libere nas configurações do navegador' : 'Ainda não permitido'}</span>
+                  </span>
+                  {permissao === 'default' && (
+                    <button type="button" onClick={() => { try { Notification.requestPermission().then(setPermissao) } catch { /* ok */ } }} className="chip text-[13px] shrink-0">Permitir</button>
+                  )}
+                </div>
+              )}
               <button type="button" onClick={() => { prepararAudio(); if (config.vibrar) { try { navigator.vibrate?.(VIBRACAO) } catch { /* ok */ } } if (config.sino) tocarSino() }}
                 disabled={!config.sino && !config.vibrar} className="botao-secundario text-sm disabled:opacity-40">Testar o aviso</button>
               <p className="text-xs text-texto/65 dark:text-bege/55">

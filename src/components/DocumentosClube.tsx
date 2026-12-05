@@ -38,14 +38,15 @@ export function ListaDocumentos({ docs, onAbrir, extra }: { docs: { id: string; 
 }
 
 /** Seção do Perfil. */
-const CHAVE_RECOLHIDO = 'bereanos-documentos-recolhido'
+// começa recolhida: são 10 documentos e a seção é consulta eventual
+const CHAVE_ABERTO = 'bereanos-documentos-aberto'
 
 export default function DocumentosClube({ admin }: { admin: boolean }) {
   const [docs, setDocs] = useState<DocumentoClube[] | null>(null)
   const [aberto, setAberto] = useState<Aberto | null>(null)
-  const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_RECOLHIDO) === '1' } catch { return false } })
+  const [recolhido, setRecolhido] = useState(() => { try { return localStorage.getItem(CHAVE_ABERTO) !== '1' } catch { return true } })
   function alternar() {
-    setRecolhido((r) => { try { localStorage.setItem(CHAVE_RECOLHIDO, r ? '0' : '1') } catch { /* ok */ } return !r })
+    setRecolhido((r) => { try { localStorage.setItem(CHAVE_ABERTO, r ? '1' : '0') } catch { /* ok */ } return !r })
   }
   useEffect(() => { carregarDocumentos().then(setDocs) }, [])
 
@@ -62,7 +63,7 @@ export default function DocumentosClube({ admin }: { admin: boolean }) {
   const institucional = docs.filter((d) => (d.grupo ?? 'institucional') !== 'leitura')
 
   return (
-    <section className="cartao p-5 mt-6">
+    <section className="cartao p-5 mt-4">
       <button onClick={alternar} aria-expanded={!recolhido} className="w-full flex items-center justify-between gap-3 text-left">
         <span>
           <span className="block font-serif text-xl text-marinho dark:text-bege">Documentos do clube</span>

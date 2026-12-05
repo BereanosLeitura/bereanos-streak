@@ -112,7 +112,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
   const [registrando, setRegistrando] = useState(false)
   const [ultimoRapido, setUltimoRapido] = useState<{ id: string; paginas: number } | null>(null)
   const [editandoMeta, setEditandoMeta] = useState(false)
-  const [vista, setVista] = useState<'semana' | 'ciclo' | 'meses'>('semana')
+  const [vista, setVista] = useState<'hoje' | 'semana' | 'ciclo' | 'meses'>('hoje')
   const [layout, setLayout] = useState<LayoutInicio>(() => layoutSalvo())
   const [personalizando, setPersonalizando] = useState(false)
   const [verSobre, setVerSobre] = useState(false)
@@ -312,6 +312,11 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
   const leramHoje = useMemo(() => new Set((progresso ?? []).filter((p) => chaveDia(p.ultima) === chaveDia(new Date())).map((p) => p.membro_id)), [progresso])
   const maxSemana = Math.max(meta, ...leitura.semana.map((d) => d.paginas))
 
+  // o destaque fica no alto do cartão "Do clube": não repete na lista
+  const muralSemRepetir = mural.filter((n) => n.id !== destaque?.id)
+  // o cartão do encontro já leva ao roteiro: o atalho "Encontro" sobra quando ele aparece
+  const encontroNoInicio = !!livro.encontro_em && !layout.ocultos.includes('encontro') &&
+    new Date(livro.encontro_em).setHours(23, 59, 59, 999) >= Date.now()
   const blocos: Record<IdBlocoInicio, ReactNode> = {
     encontro: (
       <>
@@ -319,14 +324,25 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
         {livro.encontro_em && <CartaoEncontro em={livro.encontro_em} local={livro.encontro_local ?? null} perguntas={qtdPerguntas} onPerguntas={() => onIr('perguntas-encontro')} onAbrir={() => onIr('encontro')} />}
       </>
     ),
-    hoje: (
+    leitura: (
       <>
-        {/* Hoje */}
+        {/* Sua leitura: hoje, semana, ciclo e meses num cartão só, com as metas embaixo */}
         <section className="cartao p-5">
+          <h2 className="titulo-secao">Sua leitura</h2>
+          <div className="grid grid-cols-4 rounded-full bg-marinho/[0.06] dark:bg-bege/[0.08] p-0.5 text-xs mt-3" role="tablist" aria-label="Sua leitura">
+            {(['hoje', 'semana', 'ciclo', 'meses'] as const).map((v) => (
+              <button key={v} role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
+                className={`py-1.5 rounded-full transition-colors ${vista === v ? 'bg-folha dark:bg-noite-cartao text-marinho dark:text-bege font-semibold shadow-sm' : 'text-texto/65 dark:text-bege/55'}`}>
+                {v === 'hoje' ? 'Hoje' : v === 'semana' ? 'Semana' : v === 'ciclo' ? 'Ciclo' : 'Meses'}
+              </button>
+            ))}
+          </div>
+          {vista === 'hoje' ? (
+            <div className="mt-5">
           <div className="flex items-center gap-5">
             <AnelMeta pct={concluido ? 1 : pctHoje} paginas={leitura.paginasHoje} />
             <div className="flex-1 min-w-0">
-              <h2 className="titulo-secao">Hoje</h2>
+              <p className="text-sm font-semibold text-marinho dark:text-bege">Meta do dia</p>
               {concluido ? (
                 <p className="legenda mt-0.5">
                   {leitura.paginasHoje > 0 ? `Livro concluído, com ${contar(leitura.paginasHoje, 'página', 'páginas')} hoje.` : 'Livro concluído. Nada pendente para hoje.'}
@@ -397,63 +413,9 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
               </button>
             )}
           </div>
-        </section>
-      </>
-    ),
-    destaque: (
-      <>
-        {/* Destaque do clube: trecho do mural escolhido pelo admin */}
-        {!destaque && perfil.role === 'admin' && (
-          <button onClick={() => onIr('mural')} className="w-full cartao px-4 py-3 flex items-center gap-3 text-left border-dashed border-dourado/40">
-            <span className="w-9 h-9 rounded-full bg-dourado/10 text-dourado flex items-center justify-center shrink-0"><Icone nome="aspas" className="w-4 h-4" /></span>
-            <span className="text-sm text-texto/70 dark:text-bege/65">
-              <span className="font-semibold text-marinho dark:text-bege">Destaque do clube</span><br />
-              Só você vê este aviso. No mural, toque na estrela de uma anotação e ela aparece aqui para todos.
-            </span>
-          </button>
-        )}
-        {destaque && (
-          <section className="relative overflow-hidden rounded-3xl border border-dourado/40 bg-gradient-to-br from-dourado/[0.12] via-transparent to-transparent p-5">
-            <span aria-hidden="true" className="absolute -top-6 right-3 font-serif text-[120px] leading-none text-dourado/15 select-none">“</span>
-            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-dourado-escuro dark:text-dourado">Destaque do clube</p>
-            <ProtecaoSpoiler pagina={destaque.pagina} minhaPagina={paginaMural} ativo={destaqueProtegido} onRevelar={() => setDestaqueRevelado(true)}>
-              <p className={`texto-nota mt-2 text-marinho dark:text-bege ${destaque.tipo === 'trecho' ? 'font-serif italic text-[19px] leading-relaxed' : 'text-[16px] leading-relaxed'}`}>
-                {destaque.tipo === 'pergunta' && <span className="text-dourado-escuro dark:text-dourado font-semibold not-italic">Pergunta: </span>}
-                {destaque.tipo === 'aplicacao' && <span className="text-dourado-escuro dark:text-dourado font-semibold not-italic">Para aplicar: </span>}
-                {destaque.tipo === 'trecho' ? entreAspas(destaque.texto) : destaque.texto}
-              </p>
-            </ProtecaoSpoiler>
-            <div className="flex items-center justify-between gap-3 mt-3">
-              <p className="text-xs text-texto/65 dark:text-bege/55">{destaque.nome}{destaque.pagina ? `, p. ${destaque.pagina}` : ''}</p>
-              {/* protegido contra spoiler: a imagem mostraria o texto inteiro, então só depois de revelar */}
-              {!destaqueProtegido && (
-                <button
-                  onClick={() => onIr('compartilhar', { modo: 'texto', tipo: destaque.tipo, texto: destaque.texto, pagina: destaque.pagina, autor: destaque.nome })}
-                  className="botao-texto text-sm flex items-center gap-1.5"
-                >
-                  <Icone nome="imagem" className="w-4 h-4" /> Criar imagem
-                </button>
-              )}
             </div>
-          </section>
-        )}
-      </>
-    ),
-    semana: (
-      <>
-        {/* Semana */}
-        <section className="cartao p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="titulo-secao">{vista === 'semana' ? 'Esta semana' : vista === 'ciclo' ? 'Ritmo do ciclo' : 'Últimos meses'}</h2>
-            <div className="flex rounded-full bg-marinho/[0.06] dark:bg-bege/[0.08] p-0.5 text-xs" role="tablist">
-              {(['semana', 'ciclo', 'meses'] as const).map((v) => (
-                <button key={v} role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
-                  className={`px-2.5 py-1 rounded-full transition-colors ${vista === v ? 'bg-folha dark:bg-noite-cartao text-marinho dark:text-bege font-semibold shadow-sm' : 'text-texto/65 dark:text-bege/55'}`}>
-                  {v === 'semana' ? 'Semana' : v === 'ciclo' ? 'Ciclo' : 'Meses'}
-                </button>
-              ))}
-            </div>
-          </div>
+          ) : (
+            <>
           {vista === 'ciclo' ? (
             <RitmoCiclo leitura={leitura} livro={livro} />
           ) : vista === 'semana' && leitura.paginasSemana === 0 && leitura.minutosSemana === 0 ? (
@@ -491,13 +453,10 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
           ) : (
             <div className="mt-4"><MapaAtividade porDia={leitura.porDia} /></div>
           )}
+            </>
+          )}
+          <CartaoMetas compacto metas={metas} erro={erroMetas} leitura={leitura} livro={livro} onAbrir={() => onIr('metas')} />
         </section>
-      </>
-    ),
-    metas: (
-      <>
-        {/* Metas, com o progresso de verdade */}
-        <CartaoMetas metas={metas} erro={erroMetas} leitura={leitura} livro={livro} onAbrir={() => onIr('metas')} />
       </>
     ),
     grupo: (
@@ -553,21 +512,56 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
         </section>
       </>
     ),
-    mural: (
+    clube: (
       <>
-        {/* Mural */}
+        {/* Do clube: o destaque escolhido pelo admin e o que chegou no mural */}
         <section className="cartao p-5">
           <div className="flex items-baseline justify-between mb-3">
-            <h2 className="titulo-secao">Do mural</h2>
+            <h2 className="titulo-secao">Do clube</h2>
             <button onClick={() => onIr('mural')} className="botao-texto">Ver o mural</button>
           </div>
+        {/* Destaque do clube: trecho do mural escolhido pelo admin */}
+        {!destaque && perfil.role === 'admin' && (
+          <button onClick={() => onIr('mural')} className="w-full rounded-2xl px-4 py-3 mb-4 flex items-center gap-3 text-left border border-dashed border-dourado/40">
+            <span className="w-9 h-9 rounded-full bg-dourado/10 text-dourado flex items-center justify-center shrink-0"><Icone nome="aspas" className="w-4 h-4" /></span>
+            <span className="text-sm text-texto/70 dark:text-bege/65">
+              <span className="font-semibold text-marinho dark:text-bege">Destaque do clube</span><br />
+              Só você vê este aviso. No mural, toque na estrela de uma anotação e ela aparece aqui para todos.
+            </span>
+          </button>
+        )}
+        {destaque && (
+          <div className="relative overflow-hidden rounded-2xl border border-dourado/40 bg-gradient-to-br from-dourado/[0.12] via-transparent to-transparent p-4 mb-4">
+            <span aria-hidden="true" className="absolute -top-6 right-3 font-serif text-[120px] leading-none text-dourado/15 select-none">“</span>
+            <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-dourado-escuro dark:text-dourado">Destaque do clube</p>
+            <ProtecaoSpoiler pagina={destaque.pagina} minhaPagina={paginaMural} ativo={destaqueProtegido} onRevelar={() => setDestaqueRevelado(true)}>
+              <p className={`texto-nota mt-2 text-marinho dark:text-bege ${destaque.tipo === 'trecho' ? 'font-serif italic text-[19px] leading-relaxed' : 'text-[16px] leading-relaxed'}`}>
+                {destaque.tipo === 'pergunta' && <span className="text-dourado-escuro dark:text-dourado font-semibold not-italic">Pergunta: </span>}
+                {destaque.tipo === 'aplicacao' && <span className="text-dourado-escuro dark:text-dourado font-semibold not-italic">Para aplicar: </span>}
+                {destaque.tipo === 'trecho' ? entreAspas(destaque.texto) : destaque.texto}
+              </p>
+            </ProtecaoSpoiler>
+            <div className="flex items-center justify-between gap-3 mt-3">
+              <p className="text-xs text-texto/65 dark:text-bege/55">{destaque.nome}{destaque.pagina ? `, p. ${destaque.pagina}` : ''}</p>
+              {/* protegido contra spoiler: a imagem mostraria o texto inteiro, então só depois de revelar */}
+              {!destaqueProtegido && (
+                <button
+                  onClick={() => onIr('compartilhar', { modo: 'texto', tipo: destaque.tipo, texto: destaque.texto, pagina: destaque.pagina, autor: destaque.nome })}
+                  className="botao-texto text-sm flex items-center gap-1.5"
+                >
+                  <Icone nome="imagem" className="w-4 h-4" /> Criar imagem
+                </button>
+              )}
+            </div>
+          </div>
+        )}
           {erroMural ? (
             <p className="legenda">Sem conexão agora. O mural aparece quando a internet voltar.</p>
-          ) : mural.length === 0 ? (
+          ) : muralSemRepetir.length === 0 ? (destaque ? null : 
             <Vazio compacto texto="Quando alguém puser um trecho, reflexão, pergunta ou aplicação no mural, aparece aqui." />
           ) : (
             <ul className="space-y-4">
-              {mural.map((n) => (
+              {muralSemRepetir.map((n) => (
                 <li key={n.id} className="border-l-2 border-dourado/50 pl-3.5">
                   <ProtecaoSpoiler compacto pagina={n.pagina} minhaPagina={paginaMural}
                     ativo={aFrente(n, perfil.id, paginaMural)}>
@@ -590,17 +584,19 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
     atalhos: (
       <>
         {/* Próximas leituras e encontro */}
-        <section className="grid grid-cols-2 gap-3">
+        <section className={`grid gap-3 ${encontroNoInicio ? 'grid-cols-1' : 'grid-cols-2'}`}>
           <button onClick={() => onIr('indicacoes')} className="cartao p-4 text-left flex flex-col items-start justify-start hover:border-dourado/50 transition-colors">
             <Icone nome="estante" className="w-5 h-5 text-dourado" />
             <p className="font-semibold text-marinho dark:text-bege mt-2">Próximas leituras</p>
             <p className="text-xs text-texto/65 dark:text-bege/55 mt-0.5">Indique um livro para o clube</p>
           </button>
+          {!encontroNoInicio && (
           <button onClick={() => onIr('encontro')} className="cartao p-4 text-left flex flex-col items-start justify-start hover:border-dourado/50 transition-colors">
             <Icone nome="calendario" className="w-5 h-5 text-dourado" />
             <p className="font-semibold text-marinho dark:text-bege mt-2">Encontro</p>
             <p className="text-xs text-texto/65 dark:text-bege/55 mt-0.5">Roteiro e perguntas</p>
           </button>
+          )}
         </section>
       </>
     )
@@ -846,7 +842,8 @@ const NOME_META: Record<MetaResumo['tipo'], string> = {
   dias_semanais: 'Dias de leitura na semana'
 }
 
-function CartaoMetas({ metas, erro, leitura, livro, onAbrir }: {
+function CartaoMetas({ metas, erro, leitura, livro, onAbrir, compacto = false }: {
+  compacto?: boolean
   metas: MetaResumo[] | null
   erro?: boolean
   leitura: ReturnType<typeof useMinhaLeitura>
@@ -866,6 +863,40 @@ function CartaoMetas({ metas, erro, leitura, livro, onAbrir }: {
     if (m.tipo === 'livro_total') return [leitura.paginasLivro, livro.paginas_totais]
     const soma = leitura.doLivro.filter((r) => dentro(r.registrado_em)).reduce((a, r) => a + paginasEquivalentes(r, ritmo), 0)
     return [Math.round(soma), m.valor_paginas ?? 0]
+  }
+  if (compacto) {
+    if (erro || metas === null) return null
+    return (
+      <div className="mt-5 pt-4 border-t border-marinho/[0.07] dark:border-bege/[0.08]">
+        {ativas.length === 0 ? (
+          <button onClick={onAbrir} className="botao-texto flex items-center gap-1.5"><Icone nome="alvo" className="w-4 h-4" /> Criar uma meta para a semana</button>
+        ) : (
+          <>
+            <div className="flex items-baseline justify-between mb-2">
+              <p className="text-xs font-semibold uppercase tracking-[.14em] text-dourado-escuro dark:text-dourado">Metas</p>
+              <button onClick={onAbrir} className="botao-texto text-xs">{ativas.length > 2 ? `Ver as ${ativas.length}` : 'Ver metas'}</button>
+            </div>
+            <ul className="space-y-2.5">
+              {ativas.slice(0, 2).map((m) => {
+                const [atual, alvo] = progresso(m)
+                const p = alvo > 0 ? Math.min(100, Math.round((atual / alvo) * 100)) : 0
+                return (
+                  <li key={m.id}>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-marinho dark:text-bege">{NOME_META[m.tipo]}</span>
+                      <span className={`tabular ${p >= 100 ? 'font-semibold text-dourado-escuro dark:text-dourado' : 'text-texto/65 dark:text-bege/55'}`}>{p >= 100 ? 'batida' : `${atual} de ${alvo}`}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-marinho/[0.07] dark:bg-bege/10 overflow-hidden">
+                      <div className={`h-full rounded-full transition-all duration-700 ${p >= 100 ? 'barra-progresso' : 'bg-dourado/60'}`} style={{ width: `${p}%` }} />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+      </div>
+    )
   }
   if (erro) {
     return (

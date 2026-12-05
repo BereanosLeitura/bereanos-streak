@@ -52,6 +52,9 @@ const COR_TIPO: Record<Tipo, string> = {
   aplicacao: 'bg-[#6E8B5A]'
 }
 
+/** Ordem do resumo do caderno: o que mais se anota vem antes. */
+const ORDEM_RESUMO: Tipo[] = ['trecho', 'reflexao', 'pergunta', 'aplicacao']
+
 /** Ordem em que os tipos aparecem em listas e cópias. */
 const ORDEM_TIPOS: Tipo[] = ['pergunta', 'trecho', 'reflexao', 'aplicacao']
 
@@ -99,6 +102,24 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
   const [revelarTudo, setRevelarTudo] = useState(false)
   const [revelados, setRevelados] = useState<Set<string>>(new Set())
   const [qtdMural, setQtdMural] = useState<number | null>(null)
+  const [verResumo, setVerResumo] = useState(false)
+  const [exportar, setExportar] = useState(false)
+  // novidades do mural: o que os outros postaram desde a última vez que você abriu
+  const chaveVisitaMural = `bereanos-streak-mural-visto-${perfil.id}-${livro.id}`
+  const [novasMural, setNovasMural] = useState(0)
+  useEffect(() => {
+    if (vista === 'mural') {
+      setNovasMural(0)
+      try { localStorage.setItem(chaveVisitaMural, new Date().toISOString()) } catch { /* ok */ }
+      return
+    }
+    let desde: string | null = null
+    try { desde = localStorage.getItem(chaveVisitaMural) } catch { /* ok */ }
+    if (!desde) return
+    supabase.from('anotacoes').select('id', { count: 'exact', head: true }).eq('livro_id', livro.id).eq('compartilhada', true)
+      .neq('membro_id', perfil.id).gt('created_at', desde)
+      .then(({ count, error }) => setNovasMural(error ? 0 : count ?? 0))
+  }, [vista, livro.id])
   // reações do mural (0021): por anotação, quantas de cada tipo e as minhas
   const [reacoes, setReacoes] = useState<Map<string, { ajudou: number; encontro: number; minhas: Set<TipoReacao> }>>(new Map())
   const [reacoesOk, setReacoesOk] = useState(false)
@@ -412,11 +433,32 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
     <div className="min-h-screen px-5 pt-8 pb-28">
       {caderno && <CadernoAnotacoes perfil={perfil} livro={livro} paginaAtual={leitura.paginasLivro} onFechar={() => setCaderno(false)} />}
       <div className="max-w-md mx-auto">
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
             <h1 className="font-serif text-[30px] text-marinho dark:text-bege">Anotações</h1>
             <p className="legenda mt-0.5 truncate">{livro.titulo}</p>
           </div>
+          {!editor && vista === 'minhas' && notas && notas.some((n) => n.livro_id === livro.id) && (
+            <div className="relative">
+              <button onClick={() => setExportar((v) => !v)} aria-expanded={exportar} aria-haspopup="menu"
+                className="flex items-center gap-1.5 rounded-full border border-marinho/20 dark:border-bege/20 px-3.5 py-2 text-sm font-semibold text-marinho dark:text-bege">
+                <Icone nome="baixar" className="w-4 h-4" /> Exportar
+              </button>
+              {exportar && <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setExportar(false)} className="fixed inset-0 z-10 cursor-default" />}
+              {exportar && (
+                <div role="menu" className="absolute right-0 top-full mt-2 z-20 w-56 cartao p-1.5 shadow-lg animate-subir-suave">
+                  <button role="menuitem" onClick={() => { setExportar(false); copiarParaEncontro() }} className="w-full flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-left hover:bg-marinho/[0.04] dark:hover:bg-bege/[0.05]">
+                    <Icone nome="copiar" className="w-4 h-4 mt-0.5 text-dourado-escuro dark:text-dourado shrink-0" />
+                    <span><span className="block text-sm font-semibold text-marinho dark:text-bege">Copiar texto</span><span className="block text-xs text-texto/65 dark:text-bege/55">Organizado por tipo e página</span></span>
+                  </button>
+                  <button role="menuitem" onClick={() => { setExportar(false); setCaderno(true) }} className="w-full flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-left hover:bg-marinho/[0.04] dark:hover:bg-bege/[0.05]">
+                    <Icone nome="nota" className="w-4 h-4 mt-0.5 text-dourado-escuro dark:text-dourado shrink-0" />
+                    <span><span className="block text-sm font-semibold text-marinho dark:text-bege">Baixar em PDF</span><span className="block text-xs text-texto/65 dark:text-bege/55">Caderno para imprimir ou guardar</span></span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {!editor && (
             <button onClick={abrirNova}
               className="flex items-center gap-1.5 rounded-full bg-marinho dark:bg-dourado text-bege dark:text-noite px-4 py-2 text-sm font-semibold hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dourado">
@@ -504,70 +546,77 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
             <button key={v} role="tab" aria-selected={vista === v} onClick={() => { setVista(v); if (v === 'mural') { setOrdem('recentes'); if (filtro === 'favoritas') setFiltro('todas') } }}
               className={`rounded-lg py-2 text-sm font-semibold transition-colors ${vista === v ? 'bg-folha dark:bg-noite-cartao text-marinho dark:text-bege shadow-sm' : 'text-texto/65 dark:text-bege/55'}`}>
               {rotulo}
-              {v === 'mural' && !!qtdMural && (
+              {v === 'mural' && vista !== 'mural' && novasMural > 0 ? (
+                <span className="ml-1.5 inline-flex items-center justify-center h-5 px-1.5 rounded-full text-[11px] tabular align-[1px] bg-dourado text-marinho">{novasMural === 1 ? '1 nova' : `${novasMural} novas`}</span>
+              ) : v === 'mural' && !!qtdMural && (
                 <span className={`ml-1.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] tabular align-[1px] ${vista === 'mural' ? 'bg-dourado text-marinho' : 'bg-marinho/10 dark:bg-bege/10'}`}>{qtdMural}</span>
               )}
             </button>
           ))}
         </div>
 
+        {/* resumo do caderno: uma linha; números e mapa ao tocar */}
         {vista === 'minhas' && notas && notas.length > 0 && (
-          <div className="cartao mt-4 p-4 space-y-4">
-            <dl className="flex justify-between gap-3">
-              {(Object.keys(TIPOS) as Tipo[]).map((t) => (
-                <button key={t} type="button" onClick={() => setFiltro(filtro === t ? 'todas' : t)} aria-pressed={filtro === t}
-                  title={`Mostrar só ${TIPOS[t].plural.toLowerCase()}`}
-                  className={`text-left rounded-lg -m-1 p-1 transition-colors ${filtro === t ? 'bg-dourado/15' : 'hover:bg-marinho/[0.04] dark:hover:bg-bege/[0.05]'}`}>
-                  <dd className="font-serif tabular text-xl text-marinho dark:text-bege leading-none">{contagem[t]}</dd>
-                  <dt className="text-[10px] text-texto/65 dark:text-bege/55 mt-0.5">{(contagem[t] === 1 ? TIPOS[t].rotulo : TIPOS[t].plural).toLowerCase()}</dt>
-                </button>
-              ))}
-            </dl>
-            <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
-              <button onClick={copiarParaEncontro} className="flex items-center gap-1.5 text-sm font-semibold text-dourado-escuro dark:text-dourado" title="Copia tudo organizado por tipo e página">
-                <Icone nome="copiar" className="w-4 h-4" /> Copiar texto
-              </button>
-              <button onClick={() => setCaderno(true)} className="flex items-center gap-1.5 text-sm font-semibold text-dourado-escuro dark:text-dourado" title="Caderno para imprimir ou salvar em PDF">
-                <Icone nome="baixar" className="w-4 h-4" /> Baixar em PDF
-              </button>
-            </div>
-          </div>
-        )}
-
-        {vista === 'minhas' && mapa.length >= 2 && (
-          <section className="cartao mt-3 p-4" aria-label="Onde estão suas anotações no livro">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-[.14em] text-dourado-escuro dark:text-dourado">Onde você anotou</h2>
-              {trechoMaisAnotado && <span className="text-[11px] text-texto/65 dark:text-bege/55">mais anotado: {trechoMaisAnotado}</span>}
-            </div>
-            <div className="relative h-7 mt-3">
-              <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-marinho/10 dark:bg-bege/10" />
-              {leitura.paginasLivro > 0 && (
-                <>
-                  <div className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-dourado/25" style={{ width: `${Math.min(100, (leitura.paginasLivro / livro.paginas_totais) * 100)}%` }} />
-                  {/* onde a pessoa está agora */}
-                  <div className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 rounded-full bg-marinho/60 dark:bg-bege/70" style={{ left: `${Math.min(100, (leitura.paginasLivro / livro.paginas_totais) * 100)}%` }} aria-hidden="true" />
-                </>
-              )}
-              {mapa.map((n) => (
-                <button key={n.id} type="button" onClick={() => { setOrdem('pagina'); setFiltro(n.tipo) }}
-                  title={`${TIPOS[n.tipo].rotulo}, p. ${n.pagina}`} aria-label={`${TIPOS[n.tipo].rotulo} na página ${n.pagina}`}
-                  className={`absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-folha dark:ring-noite-cartao ${COR_TIPO[n.tipo]}`}
-                  style={{ left: `${Math.min(100, ((n.pagina ?? 1) / livro.paginas_totais) * 100)}%` }} />
-              ))}
-            </div>
-            <div className="flex justify-between text-[10px] text-texto/60 dark:text-bege/50 tabular">
-              <span>p. 1</span>
-              {leitura.paginasLivro > 0 && leitura.paginasLivro < livro.paginas_totais && <span>você está na p. {leitura.paginasLivro}</span>}
-              <span>p. {livro.paginas_totais}</span>
-            </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-              {ORDEM_TIPOS.filter((t) => mapa.some((n) => n.tipo === t)).map((t) => (
-                <span key={t} className="flex items-center gap-1.5 text-[11px] text-texto/70 dark:text-bege/60">
-                  <span className={`w-2 h-2 rounded-full ${COR_TIPO[t]}`} /> {TIPOS[t].plural}
-                </span>
-              ))}
-            </div>
+          <section className="cartao mt-4 px-4 py-3" aria-label="Resumo das suas anotações">
+            <button onClick={() => setVerResumo((v) => !v)} aria-expanded={verResumo} className="w-full flex items-center gap-3 text-left">
+              <span className="flex-1 min-w-0 text-sm text-texto/75 dark:text-bege/70 truncate">
+                {ORDEM_RESUMO.filter((t) => contagem[t] > 0).map((t) => `${contagem[t]} ${(contagem[t] === 1 ? TIPOS[t].rotulo : TIPOS[t].plural).toLowerCase()}`).join(' · ') || 'Nenhuma anotação neste livro ainda'}
+              </span>
+              <span className="flex items-center gap-1 text-xs font-semibold text-dourado-escuro dark:text-dourado shrink-0">
+                {verResumo ? 'Fechar' : mapa.length >= 2 ? 'Ver mapa' : 'Detalhes'}
+                <Icone nome="seta-direita" className={`w-3.5 h-3.5 transition-transform ${verResumo ? '-rotate-90' : 'rotate-90'}`} />
+              </span>
+            </button>
+            {verResumo && (
+              <div className="mt-4 space-y-4 animate-subir-suave">
+                <dl className="flex justify-between gap-3">
+                  {(Object.keys(TIPOS) as Tipo[]).map((t) => (
+                    <button key={t} type="button" onClick={() => setFiltro(filtro === t ? 'todas' : t)} aria-pressed={filtro === t}
+                      title={`Mostrar só ${TIPOS[t].plural.toLowerCase()}`}
+                      className={`text-left rounded-lg -m-1 p-1 transition-colors ${filtro === t ? 'bg-dourado/15' : 'hover:bg-marinho/[0.04] dark:hover:bg-bege/[0.05]'}`}>
+                      <dd className="font-serif tabular text-xl text-marinho dark:text-bege leading-none">{contagem[t]}</dd>
+                      <dt className="text-[10px] text-texto/65 dark:text-bege/55 mt-0.5">{(contagem[t] === 1 ? TIPOS[t].rotulo : TIPOS[t].plural).toLowerCase()}</dt>
+                    </button>
+                  ))}
+                </dl>
+                {mapa.length >= 2 && (
+                  <div className="pt-4 border-t border-marinho/[0.07] dark:border-bege/[0.08]">
+                    <div className="flex items-baseline justify-between">
+                      <h2 className="text-xs font-semibold uppercase tracking-[.14em] text-dourado-escuro dark:text-dourado">Onde você anotou</h2>
+                      {trechoMaisAnotado && <span className="text-[11px] text-texto/65 dark:text-bege/55">mais anotado: {trechoMaisAnotado}</span>}
+                    </div>
+                    <div className="relative h-7 mt-3">
+                      <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-marinho/10 dark:bg-bege/10" />
+                      {leitura.paginasLivro > 0 && (
+                        <>
+                          <div className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-dourado/25" style={{ width: `${Math.min(100, (leitura.paginasLivro / livro.paginas_totais) * 100)}%` }} />
+                          {/* onde a pessoa está agora */}
+                          <div className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 rounded-full bg-marinho/60 dark:bg-bege/70" style={{ left: `${Math.min(100, (leitura.paginasLivro / livro.paginas_totais) * 100)}%` }} aria-hidden="true" />
+                        </>
+                      )}
+                      {mapa.map((n) => (
+                        <button key={n.id} type="button" onClick={() => { setOrdem('pagina'); setFiltro(n.tipo) }}
+                          title={`${TIPOS[n.tipo].rotulo}, p. ${n.pagina}`} aria-label={`${TIPOS[n.tipo].rotulo} na página ${n.pagina}`}
+                          className={`absolute top-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-folha dark:ring-noite-cartao ${COR_TIPO[n.tipo]}`}
+                          style={{ left: `${Math.min(100, ((n.pagina ?? 1) / livro.paginas_totais) * 100)}%` }} />
+                      ))}
+                    </div>
+                    <div className="flex justify-between text-[10px] text-texto/60 dark:text-bege/50 tabular">
+                      <span>p. 1</span>
+                      {leitura.paginasLivro > 0 && leitura.paginasLivro < livro.paginas_totais && <span>você está na p. {leitura.paginasLivro}</span>}
+                      <span>p. {livro.paginas_totais}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
+                      {ORDEM_TIPOS.filter((t) => mapa.some((n) => n.tipo === t)).map((t) => (
+                        <span key={t} className="flex items-center gap-1.5 text-[11px] text-texto/70 dark:text-bege/60">
+                          <span className={`w-2 h-2 rounded-full ${COR_TIPO[t]}`} /> {TIPOS[t].plural}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         )}
 
@@ -578,14 +627,14 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
           <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={vista === 'mural' ? 'Buscar no mural ou por nome' : 'Buscar nas suas anotações'}
             className="campo pl-10" aria-label="Buscar anotações" />
         </div>
-        {vista === 'minhas' && (
-          <label className="flex items-center gap-2 text-sm text-texto/65 dark:text-bege/65 mt-2 cursor-pointer select-none">
-            <input type="checkbox" checked={todosLivros} onChange={(e) => setTodosLivros(e.target.checked)} className="w-4 h-4 accent-[#B8912F]" />
-            Procurar em todos os livros
-          </label>
-        )}
 
         <div className="flex items-center gap-2 mt-3 overflow-x-auto pb-1 sem-barra">
+          {vista === 'minhas' && (
+            <button onClick={() => setTodosLivros((v) => !v)} aria-pressed={todosLivros} title="Procurar nas anotações de todos os livros"
+              className={`chip shrink-0 flex items-center gap-1 ${todosLivros ? 'chip-ativo' : ''}`}>
+              <Icone nome="estante" className="w-3.5 h-3.5" /> Todos os livros
+            </button>
+          )}
           {filtros.map((f) => (
             <button key={f} onClick={() => setFiltro(f)} className={`chip shrink-0 ${filtro === f ? 'chip-ativo' : ''}`}>
               {ROTULO_FILTRO[f] ?? TIPOS[f as Tipo].plural}
