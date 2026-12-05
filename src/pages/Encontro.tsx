@@ -139,7 +139,7 @@ export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Volt
             : (
               <p className="cartao p-5 mt-5 legenda">
                 {admin
-                  ? 'Defina a data do encontro em Painel do admin, Livro do ciclo, Próximo encontro. Depois disso esta tela libera mediação e presença.'
+                  ? 'Defina a data do encontro em Painel do admin, aba Ciclo, Próximo encontro. Depois disso esta tela libera mediação e presença.'
                   : livro.status === 'concluido'
                     ? 'O encontro deste ciclo não foi registrado no app.'
                     : 'A data do encontro ainda não foi definida. Enquanto isso, deixe suas perguntas no mural: elas entram aqui.'}

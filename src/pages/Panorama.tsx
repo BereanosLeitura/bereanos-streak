@@ -66,8 +66,9 @@ export default function Panorama({ livro, onVoltar, onCompartilhar, onMural, onM
               </div>
               <div className="mt-4"><BarrasDias valores={p.ultimos14} /></div>
               <p className="text-sm text-texto/65 dark:text-bege/65 mt-3">
-                {p.leramHoje === 0 ? 'Ninguém registrou leitura hoje ainda.' : `${p.leramHoje} ${p.leramHoje === 1 ? 'pessoa leu' : 'pessoas leram'} hoje.`}
-                {' '}{p.diasComLeitura === 0 ? 'O clube ainda não registrou leitura neste ciclo.' : `O clube leu em ${p.diasComLeitura} ${p.diasComLeitura === 1 ? 'dia' : 'dias'} deste ciclo.`}
+                {p.diasComLeitura === 0
+                  ? 'O clube ainda não registrou leitura neste ciclo.'
+                  : `${p.leramHoje === 0 ? 'Ninguém registrou leitura hoje ainda.' : `${p.leramHoje} ${p.leramHoje === 1 ? 'pessoa leu' : 'pessoas leram'} hoje.`} O clube leu em ${p.diasComLeitura} ${p.diasComLeitura === 1 ? 'dia' : 'dias'} deste ciclo.`}
               </p>
             </section>
 

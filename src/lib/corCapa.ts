@@ -32,18 +32,24 @@ async function extrair(url: string): Promise<string | null> {
   if (!ctx) return null
   ctx.drawImage(img, 0, 0, c.width, c.height)
   const d = ctx.getImageData(0, 0, c.width, c.height).data
-  // média ponderada pela saturação: puxa a cor marcante, não o cinza
-  let R = 0, G = 0, B = 0, P = 0
+  // Separa os pixels em 12 faixas de tom (30° cada), com peso pela saturação,
+  // e fica com a faixa mais forte. Tirar a média de tudo juntava cores opostas
+  // (terra e azul, por exemplo) e dava um cinza que quase não aparecia.
+  const faixas = Array.from({ length: 12 }, () => ({ p: 0, R: 0, G: 0, B: 0 }))
   for (let i = 0; i < d.length; i += 4) {
-    const [, s, l] = rgbParaHsl(d[i], d[i + 1], d[i + 2])
-    const peso = 0.15 + s * (1 - Math.abs(l - 0.5) * 1.6)
+    const [h, s, l] = rgbParaHsl(d[i], d[i + 1], d[i + 2])
+    const peso = s * (1 - Math.abs(l - 0.5) * 1.6)
     if (peso <= 0) continue
-    R += d[i] * peso; G += d[i + 1] * peso; B += d[i + 2] * peso; P += peso
+    const f = faixas[Math.floor(h / 30) % 12]
+    f.p += peso; f.R += d[i] * peso; f.G += d[i + 1] * peso; f.B += d[i + 2] * peso
   }
-  if (!P) return null
-  const [h, s] = rgbParaHsl(R / P, G / P, B / P)
-  // escuro e contido: o texto bege continua legível
-  return `hsl(${Math.round(h)} ${Math.round(Math.min(0.55, s) * 100)}% 26%)`
+  const forte = faixas.reduce((a, b) => (b.p > a.p ? b : a))
+  if (!forte.p) return null
+  const [h, s] = rgbParaHsl(forte.R / forte.p, forte.G / forte.p, forte.B / forte.p)
+  // capa de cores apagadas ganha um mínimo de cor; capa cinza continua cinza.
+  // Escuro e contido: o texto bege continua legível.
+  const sat = s < 0.08 ? s : Math.min(0.55, Math.max(0.32, s))
+  return `hsl(${Math.round(h)} ${Math.round(sat * 100)}% 26%)`
 }
 
 export function useCorDaCapa(url: string | null | undefined) {
