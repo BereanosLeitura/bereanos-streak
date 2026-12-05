@@ -3,7 +3,7 @@
 // oficial (preta ou branca), com a proporção preservada: nunca é redesenhada,
 // recolorida ou esticada.
 
-import { formatarTempo } from './regras'
+import { entreAspas, formatarTempo } from './regras'
 
 export type Formato = 'story' | 'post' | 'quadrado'
 export type TipoTexto = 'trecho' | 'reflexao' | 'pergunta' | 'aplicacao'
@@ -180,16 +180,27 @@ export const FONTES_CARTAO: { id: FonteCartao; nome: string; css: string; google
 ]
 let SERIFA = FONTES_CARTAO[0].css
 
-/** Só injeta os estilos das fontes extras (para as miniaturas aparecerem certas). */
-export function precarregarFontes() {
-  for (const f of FONTES_CARTAO) {
-    if (!f.google || document.querySelector(`link[data-fonte="${f.id}"]`)) continue
-    const l = document.createElement('link')
-    l.rel = 'stylesheet'
-    l.href = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`
-    l.dataset.fonte = f.id
-    document.head.appendChild(l)
+const estilosDeFonte = new Map<FonteCartao, Promise<void>>()
+/** Injeta (uma vez) o estilo da fonte e avisa quando ele chegou; sem internet, desiste em 4 s. */
+function estiloDaFonte(f: (typeof FONTES_CARTAO)[number]): Promise<void> {
+  if (!f.google) return Promise.resolve()
+  if (!estilosDeFonte.has(f.id)) {
+    estilosDeFonte.set(f.id, new Promise((pronto) => {
+      const l = document.createElement('link')
+      l.rel = 'stylesheet'
+      l.href = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`
+      l.onload = () => pronto()
+      l.onerror = () => { estilosDeFonte.delete(f.id); fontesCarregadas.delete(f.id); l.remove(); pronto() }
+      document.head.appendChild(l)
+      setTimeout(pronto, 4000)
+    }))
   }
+  return estilosDeFonte.get(f.id)!
+}
+
+/** Só injeta os estilos das fontes extras (para os botões de fonte aparecerem certos). */
+export function precarregarFontes() {
+  for (const f of FONTES_CARTAO) estiloDaFonte(f)
 }
 
 const fontesCarregadas = new Map<FonteCartao, Promise<unknown>>()
@@ -198,15 +209,7 @@ export function usarFonte(id: FonteCartao = 'garamond'): Promise<unknown> {
   const f = FONTES_CARTAO.find((x) => x.id === id) ?? FONTES_CARTAO[0]
   SERIFA = f.css
   if (!fontesCarregadas.has(f.id)) {
-    if (f.google && !document.querySelector(`link[data-fonte="${f.id}"]`)) {
-      const l = document.createElement('link')
-      l.rel = 'stylesheet'
-      l.href = `https://fonts.googleapis.com/css2?family=${f.google}&display=swap`
-      l.dataset.fonte = f.id
-      document.head.appendChild(l)
-    }
-    const espera = f.google ? new Promise((r) => setTimeout(r, 60)) : Promise.resolve()
-    fontesCarregadas.set(f.id, espera.then(() => Promise.all(
+    fontesCarregadas.set(f.id, estiloDaFonte(f).then(() => Promise.all(
       ['400', '500', '600', '700', 'italic 400', 'italic 500'].map((p) => document.fonts.load(`${p} 40px ${f.css}`))
     )).catch(() => {}))
   }
@@ -257,7 +260,8 @@ function garantirFontes() {
         `600 40px ${FONTES_CARTAO[0].css}`, `700 40px ${FONTES_CARTAO[0].css}`, `italic 500 40px ${FONTES_CARTAO[0].css}`,
         `400 40px ${SANS}`, `600 40px ${SANS}`, `700 40px ${SANS}`
       ].map((f) => document.fonts.load(f))
-    ).catch(() => {})
+    // lista vazia = o estilo das fontes ainda não chegou: tenta de novo no próximo desenho
+    ).then((l) => { if (l.some((x) => x.length === 0)) fontesProntas = null }).catch(() => { fontesProntas = null })
   }
   return fontesProntas
 }
@@ -342,8 +346,15 @@ function escrever(
   linhas.forEach((l, i) => ctx.fillText(l, x, yTopo + i * alturaLinha + tam * 0.95))
 }
 
+/** Letra miúda vira uns 30 px: no celular, menos que isso quase não se lê. */
+function legivel(fonte: string): string {
+  return fonte.replace(/(\d+)px/, (_, n) => `${n < 34 ? Math.round(34 - (34 - n) * 0.4) : n}px`)
+}
+
 function texto1(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, fonte: string, cor: string, alinhar: CanvasTextAlign = 'center', larguraMax?: number) {
-  ctx.font = fonte
+  ctx.font = legivel(fonte)
+  // se a letra maior não couber, fica no tamanho original
+  if (ctx.measureText(t).width > (larguraMax ?? ctx.canvas.width - 120)) ctx.font = fonte
   ctx.fillStyle = cor
   ctx.textAlign = alinhar
   ctx.textBaseline = 'alphabetic'
@@ -627,8 +638,7 @@ function zonas(f: Formato, H: number) {
 }
 
 function aspas(t: TipoTexto, texto: string) {
-  const limpo = texto.trim().replace(/^["“”]+|["“”]+$/g, '')
-  return t === 'trecho' ? `“${limpo}”` : limpo
+  return t === 'trecho' ? entreAspas(texto) : texto.trim().replace(/^["“”]+|["“”]+$/g, '')
 }
 
 
@@ -744,16 +754,21 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     pintarFundo(ctx, P, W, H)
     const mx = 110
     let y = z.topo
+    const trecho = d.tipo === 'trecho'
+    const fim = z.base - 230
+    // a aspa grande abre; o texto só fecha
+    const semAspas = corpo.replace(/^“/, '')
+    const yTexto = y + 90 + (trecho ? 150 : 0)
+    const a = ajustar(ctx, semAspas, W - mx * 2, fim - yTexto, (t) => `${italico ? 'italic ' : ''}500 ${t}px ${SERIFA}`, formato === 'quadrado' ? 60 : 72, 30, 1.28)
+    // texto curto desce um pouco, para o vazio não ficar todo embaixo
+    y += Math.max(0, fim - yTexto - a.alturaTotal) * 0.4
     texto1(ctx, ROTULO_TIPO[d.tipo].toUpperCase(), mx, y + 28, `700 26px ${SANS}`, P.rotulo, 'left')
     ctx.save(); ctx.fillStyle = C.dourado; ctx.fillRect(mx, y + 52, 90, 5); ctx.restore()
     y += 90
-    if (d.tipo === 'trecho') {
+    if (trecho) {
       texto1(ctx, '“', mx - 14, y + 250, `600 340px ${SERIFA}`, P.escuro ? 'rgba(184,145,47,0.55)' : 'rgba(184,145,47,0.35)', 'left')
       y += 150
     }
-    const fim = z.base - 230
-    const semAspas = corpo.replace(/^“|”$/g, '')
-    const a = ajustar(ctx, semAspas, W - mx * 2, fim - y, (t) => `${italico ? 'italic ' : ''}500 ${t}px ${SERIFA}`, formato === 'quadrado' ? 60 : 72, 30, 1.28)
     ctx.fillStyle = P.titulo
     ctx.font = `${italico ? 'italic ' : ''}500 ${a.tam}px ${SERIFA}`
     escrever(ctx, a.linhas, mx, y, a.alturaLinha, a.tam, 'left')
@@ -974,7 +989,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
     const tamQ = formato === 'quadrado' ? 300 : 420
     texto1(ctx, d.tipo === 'pergunta' ? '?' : '“', W / 2, z.topo + tamQ * 0.82, `600 ${tamQ}px ${SERIFA}`, P.destaque)
     let y = z.topo + tamQ * 0.82 + 70
-    texto1(ctx, d.tipo === 'pergunta' ? 'Pergunta para o encontro' : d.tipo === 'aplicacao' ? 'Para aplicar' : `Para pensar: ${ROTULO_TIPO[d.tipo].toLowerCase()}`, W / 2, y, `600 32px ${SANS}`, P.rotulo)
+    texto1(ctx, d.tipo === 'pergunta' ? 'Pergunta para o encontro' : d.tipo === 'aplicacao' ? 'Para aplicar' : 'Para pensar', W / 2, y, `600 32px ${SANS}`, P.rotulo)
     y += 50
     const yFim = z.base - 260
     const a = ajustar(ctx, corpo, W - 200, yFim - y, fonteCorpo, formato === 'story' ? 78 : 64, 30, 1.3)
@@ -1640,9 +1655,9 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     if (cp && formato !== 'quadrado') {
       const hC = porFormato(300, 190, 0)
       desenharCapa(ctx, cp, W / 2, z.topo - 30, hC, true)
-      areaTopo = z.topo - 30 + hC + 30
+      areaTopo = z.topo - 30 + hC + porFormato(60, 36, 0)
     }
-    const areaFim = yLogo - (formato === 'quadrado' ? 54 : 66)
+    const areaFim = yLogo - porFormato(110, 76, 54)
     const a = ajustar(ctx, d.titulo, W - 200, formato === 'quadrado' ? 120 : 170, fonteTitulo, formato === 'quadrado' ? 56 : 64, 34, 1.15)
     const hTitulo = d.titulo ? a.alturaTotal : 0
     const hAutor = d.titulo && d.autor ? 58 : 0
@@ -1687,7 +1702,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
       y += a.alturaTotal
       if (d.autor) texto1(ctx, d.autor, W / 2, y + 44, `400 32px ${SANS}`, 'rgba(246,241,227,0.7)')
     }
-    if (d.nome) texto1(ctx, d.nome, W / 2, yLogo - 18, `400 26px ${SANS}`, 'rgba(246,241,227,0.5)')
+    if (d.nome) texto1(ctx, d.nome, W / 2, yLogo - porFormato(40, 24, 18), `400 26px ${SANS}`, 'rgba(246,241,227,0.6)')
     desenharLogoAltura(ctx, hor, W / 2, yLogo, hLogo)
     return
   }
@@ -1917,7 +1932,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
     }
     y += compacto ? 30 : 60
     const tamTot = compacto ? 150 : 210
-    texto1(ctx, String(gr?.paginas ?? 0), W / 2, y + tamTot * 0.8, `600 ${tamTot}px ${SERIFA}`, P.titulo)
+    texto1(ctx, (gr?.paginas ?? 0).toLocaleString('pt-BR'), W / 2, y + tamTot * 0.8, `600 ${tamTot}px ${SERIFA}`, P.titulo)
     y += tamTot * 0.8 + 56
     texto1(ctx, 'páginas lidas pelo clube', W / 2, y, `600 34px ${SANS}`, P.corpo)
     y += compacto ? 50 : 80

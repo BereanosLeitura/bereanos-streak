@@ -6,7 +6,7 @@ export type NomeIcone =
   | 'chama' | 'calendario' | 'livro' | 'mais' | 'lixeira' | 'compartilhar'
   | 'sair' | 'sol' | 'lua' | 'meia-lua' | 'check' | 'cadeado' | 'aspas'
   | 'interrogacao' | 'lampada' | 'seta-esquerda' | 'bolo' | 'grupo' | 'som' | 'pausa'
-  | 'gota' | 'imagem' | 'baixar' | 'copiar' | 'whatsapp' | 'estante' | 'seta-direita' | 'camera' | 'x' | 'grafico' | 'busca' | 'info'
+  | 'gota' | 'imagem' | 'baixar' | 'copiar' | 'whatsapp' | 'estante' | 'seta-direita' | 'camera' | 'x' | 'grafico' | 'busca' | 'info' | 'reticencias'
 
 const CAMINHOS: Record<NomeIcone, JSX.Element> = {
   busca: (<><circle cx="11" cy="11" r="6.5" /><path d="m15.8 15.8 4.2 4.2" /></>),
@@ -47,6 +47,7 @@ const CAMINHOS: Record<NomeIcone, JSX.Element> = {
   estante: (<><path d="M4 20.5h16M5.5 20.5v-14h3v14M8.5 20.5v-11h3v11M13 20.5l1.8-12.5 3 .4-1.8 12.1" /></>),
   'seta-direita': <path d="M5 12h14M13 6l6 6-6 6" />,
   camera: (<><path d="M4 8.5a1.5 1.5 0 0 1 1.5-1.5h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="12.8" r="3.3" /></>),
+  reticencias: <path d="M6 12h.01M12 12h.01M18 12h.01" />,
   x: <path d="M6 6l12 12M18 6 6 18" />
 }
 

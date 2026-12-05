@@ -8,6 +8,8 @@ import ProtecaoSpoiler, { aFrente } from '../components/ProtecaoSpoiler'
 import { supabase, type Perfil } from '../lib/supabase'
 import { apagarRegistroLeitura, criarRegistroLeitura } from '../lib/sync'
 import { useMinhaLeitura } from '../lib/leitura'
+import { useGuardado } from '../lib/useGuardado'
+import { guardarTela, lerTela } from '../lib/cacheTela'
 import { useContagem, usePreferenciaVisual, corDaCapaAtiva } from '../lib/preferencias'
 import PersonalizarInicio, { gravarLayout, layoutSalvo, type IdBlocoInicio, type LayoutInicio } from '../components/PersonalizarInicio'
 import { buscarConclusoes, buscarPendentes, type LivroPendente, type StatusLeitura } from '../lib/pendentes'
@@ -77,8 +79,12 @@ interface Props {
 
 export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onContinuarPendente }: Props) {
   const leitura = useMinhaLeitura(perfil, livro)
-  const [pendentes, setPendentes] = useState<LivroPendente[]>([])
-  useEffect(() => { buscarPendentes(perfil).then((l) => setPendentes(l.filter((p) => p.id !== livro.id))).catch(() => setPendentes([])) }, [perfil.id, livro.id])
+  const guardado = `inicio:${perfil.id}:${livro.id}:`
+  const [pendentes, setPendentes] = useGuardado<LivroPendente[]>(guardado + 'pendentes', [])
+  // ao voltar para o Início, o progresso parte de onde estava, sem recontar do zero
+  const [pctAntes] = useState(() => lerTela<number>(guardado + 'pct') ?? 0)
+  useEffect(() => { if (!leitura.carregando) guardarTela(guardado + 'pct', leitura.pct) }, [leitura.carregando, leitura.pct])
+  useEffect(() => { buscarPendentes(perfil).then((l) => setPendentes(l.filter((p) => p.id !== livro.id))).catch(() => {}) }, [perfil.id, livro.id])
   const contagem = useContagem()
   const usarCorCapa = usePreferenciaVisual(corDaCapaAtiva)
   const corCapa = useCorDaCapa(usarCorCapa ? livro.capa_url : null)
@@ -86,19 +92,19 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
   const faltamPaginas = Math.max(0, livro.paginas_totais - leitura.paginasLivro)
   const concluido = !leitura.carregando && faltamPaginas === 0
   const minutosFaltam = faltamPaginas * (perfil.ritmo_leitura_min_por_pagina || 2)
-  const [progresso, setProgresso] = useState<ProgressoMembro[] | null>(null)
-  const [aniversariantes, setAniversariantes] = useState<{ nome: string; dias: number; data: string }[]>([])
-  const [mural, setMural] = useState<NotaMural[]>([])
+  const [progresso, setProgresso] = useGuardado<ProgressoMembro[] | null>(guardado + 'progresso', null)
+  const [aniversariantes, setAniversariantes] = useGuardado<{ nome: string; dias: number; data: string }[]>(guardado + 'aniversariantes', [])
+  const [mural, setMural] = useGuardado<NotaMural[]>(guardado + 'mural', [])
   // falha de conexão não pode virar "ninguém leu" nem "crie sua primeira meta"
   const [erroGrupo, setErroGrupo] = useState(false)
   const [erroMural, setErroMural] = useState(false)
   const [erroMetas, setErroMetas] = useState(false)
-  const [membrosClube, setMembrosClube] = useState<string[]>([]) // ids de quem tem acesso
-  const [destaque, setDestaque] = useState<Destaque | null>(null)
+  const [membrosClube, setMembrosClube] = useGuardado<string[]>(guardado + 'membros', []) // ids de quem tem acesso
+  const [destaque, setDestaque] = useGuardado<Destaque | null>(guardado + 'destaque', null)
   const [destaqueRevelado, setDestaqueRevelado] = useState(false)
-  const [metas, setMetas] = useState<MetaResumo[] | null>(null)
-  const [qtdPerguntas, setQtdPerguntas] = useState(0)
-  const [temAplicacao, setTemAplicacao] = useState(true)
+  const [metas, setMetas] = useGuardado<MetaResumo[] | null>(guardado + 'metas', null)
+  const [qtdPerguntas, setQtdPerguntas] = useGuardado(guardado + 'perguntas', 0)
+  const [temAplicacao, setTemAplicacao] = useGuardado(guardado + 'aplicacao', true)
   const [novaConquista, setNovaConquista] = useState<{ id: string; nome: string; descricao: string | null; icone: string | null } | null>(null)
   // quem entrou por convite antes desta versão ficou sem aniversário: um lembrete discreto, que some ao preencher ou dispensar
   const [verAniversario, setVerAniversario] = useState(() => { try { return !perfil.data_nascimento && !localStorage.getItem(`bereanos-streak-aniversario-dispensado-${perfil.id}`) } catch { return !perfil.data_nascimento } })
@@ -121,7 +127,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
     carregarDestaque()
     supabase.from('metas').select('id, tipo, valor_paginas, valor_sessoes, valor_dias, periodo_inicio, periodo_fim')
       .eq('membro_id', perfil.id).eq('livro_id', livro.id)
-      .then(({ data, error }) => { setErroMetas(!!error); setMetas(error ? [] : (data ?? []) as MetaResumo[]) })
+      .then(({ data, error }) => { setErroMetas(!!error); if (!error) setMetas((data ?? []) as MetaResumo[]) })
     verificarConquistas()
     supabase.from('anotacoes').select('id', { count: 'exact', head: true }).eq('livro_id', livro.id).eq('compartilhada', true).eq('tipo', 'pergunta')
       .then(({ count }) => setQtdPerguntas(count ?? 0))
@@ -182,7 +188,6 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
     ])
     if (error) {
       setErroGrupo(true)
-      setProgresso((p) => p ?? [])
       return
     }
     setErroGrupo(false)
@@ -503,7 +508,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
             <h2 className="titulo-secao">O grupo neste livro</h2>
             <button onClick={() => onIr('panorama')} className="botao-texto">Ver panorama</button>
           </div>
-          {progresso === null && <div className="space-y-4">{[0, 1, 2].map((i) => <div key={i} className="esqueleto h-10" />)}</div>}
+          {progresso === null && !erroGrupo && <div className="space-y-4">{[0, 1, 2].map((i) => <div key={i} className="esqueleto h-10" />)}</div>}
           {erroGrupo && <p className="legenda mb-4">Sem conexão agora. O progresso do grupo aparece quando a internet voltar.</p>}
           {!erroGrupo && progresso && progresso.length > 0 && <p className="legenda -mt-2 mb-4">{leramHoje.size === 0 ? 'Ninguém registrou leitura hoje ainda' : `${leramHoje.size} ${leramHoje.size === 1 ? 'pessoa leu' : 'pessoas leram'} hoje`}</p>}
           {!erroGrupo && progresso?.length === 0 && <p className="legenda">Ninguém registrou leitura ainda. As primeiras páginas podem ser as suas.</p>}
@@ -675,7 +680,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
               ) : (
                 <>
                   <p className="font-serif tabular text-[64px] leading-[0.85] text-bege">
-                    <PctAnimado pct={pct} /><span className="text-3xl text-dourado align-top ml-0.5">%</span>
+                    <PctAnimado pct={pct} inicial={pctAntes} /><span className="text-3xl text-dourado align-top ml-0.5">%</span>
                   </p>
                   <p className="text-sm text-bege/65 pb-1.5 leading-snug">
                     página {leitura.paginasLivro}<br />de {livro.paginas_totais}
@@ -684,7 +689,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
               )}
             </div>
             {!leitura.carregando && (
-              <BarraBrilho pct={pct} altura="h-1.5" trilho="bg-bege/[0.12]" className="mt-4" rotulo={`página ${leitura.paginasLivro} de ${livro.paginas_totais}`} />
+              <BarraBrilho pct={pct} inicial={pctAntes} altura="h-1.5" trilho="bg-bege/[0.12]" className="mt-4" rotulo={`página ${leitura.paginasLivro} de ${livro.paginas_totais}`} />
             )}
             {!leitura.carregando && faltamPaginas > 0 && (
               <p className="text-xs text-bege/60 mt-2">
@@ -1107,6 +1112,6 @@ function RitmoCiclo({ leitura, livro }: { leitura: ReturnType<typeof useMinhaLei
 }
 
 /** Porcentagem que conta até o valor (isolada para não re-renderizar o Início inteiro a cada quadro). */
-function PctAnimado({ pct }: { pct: number }) {
-  return <>{useNumeroAnimado(pct)}</>
+function PctAnimado({ pct, inicial }: { pct: number; inicial: number }) {
+  return <>{useNumeroAnimado(pct, 1100, inicial)}</>
 }

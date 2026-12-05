@@ -432,7 +432,7 @@ export default function Pomodoro({ perfil, livro, onFocoAtivo }: Props) {
 
   async function concluir(comPaginas: boolean) {
     if (!sessao || !terminada) return
-    if (comPaginas && leitura.carregando) {
+    if (comPaginas && leitura.conferindo) {
       avisar('Espere seu progresso carregar', 'erro')
       return
     }

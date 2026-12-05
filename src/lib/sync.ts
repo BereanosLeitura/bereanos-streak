@@ -1,5 +1,7 @@
 import { supabase } from './supabase'
 import { db, type RegistroLeituraLocal, type SessaoPomodoroLocal } from './db-local'
+import { mudarTelas } from './cacheTela'
+import type { LeituraGuardada } from './leitura'
 
 // Sincroniza tudo que está pendente no IndexedDB com o Supabase.
 // Chamado: ao abrir o app, ao voltar a ficar online, e logo após criar um registro.
@@ -92,6 +94,10 @@ export async function criarRegistroLeitura(dados: {
     sync_status: 'pendente'
   }
   await db.registros.add(registro)
+  // a próxima tela já abre com este registro somado
+  mudarTelas<LeituraGuardada>(`leitura:${dados.membro_id}`, (l) => ({
+    ...l, registros: [registro, ...l.registros].sort((a, b) => b.registrado_em.localeCompare(a.registrado_em))
+  }))
   // Aguarda a tentativa de sincronização terminar antes de devolver o controle.
   // Isso evita que a tela seguinte (ex: Início, que busca o progresso coletivo
   // direto do Supabase) carregue ANTES do registro ter chegado ao servidor —
@@ -108,10 +114,16 @@ export async function apagarRegistroLeitura(id: string) {
   // Lançado sem internet e ainda não enviado: apagar daqui já basta.
   if (local && local.sync_status !== 'sincronizado') {
     await supabase.from('registros_leitura').delete().eq('id', id).then(() => {}, () => {})
+    tirarDaMemoria(id)
     return true
   }
   const { error } = await supabase.from('registros_leitura').delete().eq('id', id)
+  if (!error) tirarDaMemoria(id)
   return !error
+}
+
+function tirarDaMemoria(id: string) {
+  mudarTelas<LeituraGuardada>('leitura:', (l) => ({ ...l, registros: l.registros.filter((r) => r.id !== id) }))
 }
 
 export async function salvarSessaoPomodoro(sessao: SessaoPomodoroLocal) {

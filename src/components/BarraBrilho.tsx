@@ -13,8 +13,8 @@ export function reduzirMovimento() {
 }
 
 /** Número que conta até o alvo (e de um valor para outro quando muda). */
-export function useNumeroAnimado(alvo: number, ms = 1100) {
-  const [valor, setValor] = useState(() => (reduzirMovimento() ? alvo : 0))
+export function useNumeroAnimado(alvo: number, ms = 1100, inicial = 0) {
+  const [valor, setValor] = useState(() => (reduzirMovimento() ? alvo : inicial))
   const atual = useRef(valor)
   useEffect(() => {
     if (reduzirMovimento() || !Number.isFinite(alvo)) {
@@ -57,12 +57,14 @@ interface Props {
   rotulo?: string
   /** liga as faíscas na ponta (padrão: sim) */
   faiscas?: boolean
+  /** de onde a barra começa a crescer (padrão: 0) */
+  inicial?: number
   className?: string
 }
 
-export function BarraBrilho({ pct, altura = 'h-2', trilho = 'bg-marinho/[0.08] dark:bg-bege/[0.1]', rotulo, faiscas = true, className = '' }: Props) {
+export function BarraBrilho({ pct, altura = 'h-2', trilho = 'bg-marinho/[0.08] dark:bg-bege/[0.1]', rotulo, faiscas = true, inicial = 0, className = '' }: Props) {
   const alvo = Math.max(0, Math.min(100, Math.round(pct)))
-  const [largura, setLargura] = useState(() => (reduzirMovimento() ? alvo : 0))
+  const [largura, setLargura] = useState(() => (reduzirMovimento() ? alvo : inicial))
   useEffect(() => {
     // espera um quadro para a transição de largura acontecer; o tempo é a rede
     // de segurança para quando a animação não roda (aba de fundo, economia de

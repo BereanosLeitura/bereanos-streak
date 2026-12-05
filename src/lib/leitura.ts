@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, type Perfil } from './supabase'
 import { db } from './db-local'
+import { guardarTela, lerTela, momentoDaBusca } from './cacheTela'
 import { chaveDia, paginasEquivalentes, paginasPorDia, sequenciaAtual } from './estatisticas'
 
 // Tudo o que as telas precisam saber sobre a leitura do membro, num lugar só:
@@ -28,11 +29,19 @@ export interface DiaSemana {
   hoje: boolean
 }
 
+type SessaoMinha = { fim: string; duracao_minutos: number; livro_id?: string }
+/** O que fica na memória entre uma aba e outra (chave "leitura:" + membro). */
+export interface LeituraGuardada { registros: RegistroMeu[]; sessoes: SessaoMinha[] }
+
 export function useMinhaLeitura(perfil: Perfil, livro: LivroBasico) {
-  const [registros, setRegistros] = useState<RegistroMeu[] | null>(null)
-  const [sessoes, setSessoes] = useState<{ fim: string; duracao_minutos: number; livro_id?: string }[]>([])
+  const chave = `leitura:${perfil.id}`
+  const [registros, setRegistros] = useState<RegistroMeu[] | null>(() => lerTela<LeituraGuardada>(chave)?.registros ?? null)
+  const [sessoes, setSessoes] = useState<SessaoMinha[]>(() => lerTela<LeituraGuardada>(chave)?.sessoes ?? [])
+  // false até a primeira resposta desta tela: os números já aparecem, mas podem ser os de antes
+  const [conferido, setConferido] = useState(false)
 
   const recarregar = useCallback(async () => {
+    const inicioDaBusca = momentoDaBusca()
     const desde = new Date()
     desde.setDate(desde.getDate() - 400)
     const semanaAtras = new Date()
@@ -84,10 +93,13 @@ export function useMinhaLeitura(perfil: Perfil, livro: LivroBasico) {
       .filter((r) => r.sync_status !== 'sincronizado' && !ids.has(r.id)).toArray().catch(() => [])
     const juntos = [...base, ...locais.map(({ sync_status: _s, membro_id: _m, ...r }) => r as RegistroMeu)]
       .sort((a, b) => b.registrado_em.localeCompare(a.registrado_em))
-    setRegistros(juntos)
-    setSessoes(((ss ?? []) as { fim: string | null; duracao_minutos: number | null; livro_id?: string }[])
+    const novas = ((ss ?? []) as { fim: string | null; duracao_minutos: number | null; livro_id?: string }[])
       .filter((x) => x.fim)
-      .map((x) => ({ fim: x.fim!, duracao_minutos: x.duracao_minutos ?? 0, livro_id: x.livro_id })))
+      .map((x) => ({ fim: x.fim!, duracao_minutos: x.duracao_minutos ?? 0, livro_id: x.livro_id }))
+    setRegistros(juntos)
+    setSessoes(novas)
+    setConferido(true)
+    guardarTela(`leitura:${perfil.id}`, { registros: juntos, sessoes: novas } satisfies LeituraGuardada, inicioDaBusca)
   }, [perfil.id])
 
   useEffect(() => {
@@ -147,6 +159,8 @@ export function useMinhaLeitura(perfil: Perfil, livro: LivroBasico) {
 
     return {
       carregando: registros === null,
+      /** ainda conferindo com o servidor: não calcule um registro novo a partir destes números */
+      conferindo: !conferido,
       registros: lista,
       doLivro,
       paginasLivro,
@@ -163,5 +177,5 @@ export function useMinhaLeitura(perfil: Perfil, livro: LivroBasico) {
       ritmo,
       recarregar
     }
-  }, [registros, sessoes, livro.id, livro.paginas_totais, ritmo, recarregar])
+  }, [registros, sessoes, conferido, livro.id, livro.paginas_totais, ritmo, recarregar])
 }

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13, paginaSugerida } from '../src/lib/regras.ts'
 import { contar, chaveDia, paginasEquivalentes, paginasPorDia, sequenciaAtual, maiorSequencia, diasAte, diaRelativo, rotulosMeses, gradeSemanas } from '../src/lib/estatisticas.ts'
+import { esquecerTelas, guardarTela, lerTela, momentoDaBusca, mudarTelas } from '../src/lib/cacheTela.ts'
 import { ROTEIRO_PADRAO, duracaoDoRoteiro } from '../src/lib/roteiro.ts'
 
 const dia = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return chaveDia(d) }
@@ -27,6 +28,24 @@ test('duração do encontro acompanha o roteiro', () => {
   assert.equal(duracaoDoRoteiro(), 140)
   assert.equal(duracaoDoRoteiro([]), 140)
   assert.equal(duracaoDoRoteiro([{ titulo: 'A', minutos: 30 }, { titulo: 'B', minutos: 45 }]), 75)
+})
+
+test('dados guardados entre as abas', () => {
+  guardarTela('leitura:ana', [1])
+  guardarTela('leitura:bia', [1])
+  // registro feito no aparelho: só muda os dados daquela pessoa
+  const busca = momentoDaBusca()
+  mudarTelas<number[]>('leitura:ana', (l) => [2, ...l])
+  assert.deepEqual(lerTela('leitura:ana'), [2, 1])
+  assert.deepEqual(lerTela('leitura:bia'), [1])
+  // uma busca que começou antes do registro não apaga o registro
+  guardarTela('leitura:ana', [1], busca)
+  assert.deepEqual(lerTela('leitura:ana'), [2, 1])
+  // ao sair da conta some tudo, e uma busca antiga não traz de volta
+  const antes = momentoDaBusca()
+  esquecerTelas()
+  guardarTela('leitura:ana', [9], antes)
+  assert.equal(lerTela('leitura:ana'), undefined)
 })
 
 test('formatarTempo e estimativa', () => {

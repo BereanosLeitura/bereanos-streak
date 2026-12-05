@@ -3,6 +3,7 @@ import { MarcoLeitura, TelaTerminei } from './components/Celebracao'
 import { supabase, buscarPerfilAtual, type Perfil as TPerfil } from './lib/supabase'
 import { tokenDaUrl, limparTokenDaUrl } from './lib/adminMembros'
 import { sincronizarTudo } from './lib/sync'
+import { esquecerTelas } from './lib/cacheTela'
 import { aplicarTema, temaSalvoLocal, type TemaPreferido } from './lib/tema'
 import { ProvedorAvisos } from './components/Toast'
 import { ProvedorFotos } from './lib/fotos'
@@ -151,6 +152,7 @@ function Aplicativo() {
     })
     const { data: listener } = supabase.auth.onAuthStateChange((evento, session) => {
       if (evento === 'SIGNED_OUT') {
+        esquecerTelas()
         gravarCache(CACHE_PERFIL, null)
         gravarCache(CACHE_LIVRO, null)
       }
@@ -485,7 +487,7 @@ function Aplicativo() {
       </Suspense>
 
       {!(focoAtivo && aba === 'foco') && <nav
-        className="fixed bottom-0 inset-x-0 z-30 bg-folha/95 dark:bg-noite/95 backdrop-blur border-t border-marinho/10 dark:border-bege/10"
+        className="fixed bottom-0 inset-x-0 z-30 bg-folha dark:bg-noite border-t border-marinho/10 dark:border-bege/10"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         aria-label="Navegação principal"
       >
