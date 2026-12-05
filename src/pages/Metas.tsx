@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAviso } from '../components/Toast'
 import { supabase } from '../lib/supabase'
 import type { Perfil } from '../lib/supabase'
 import type { LivroAtivo } from './Inicio'
@@ -35,6 +36,7 @@ const RADIO: Record<TipoMeta, string> = {
 
 export default function Metas({ perfil, livro, onVoltar, rotuloVoltar = 'Voltar' }: Props) {
   const [metas, setMetas] = useState<MetaRow[]>([])
+  const avisarMeta = useAviso()
   const [progresso, setProgresso] = useState<Record<string, number>>({})
   const [carregando, setCarregando] = useState(true)
   const [formAberto, setFormAberto] = useState(false)
@@ -181,7 +183,8 @@ export default function Metas({ perfil, livro, onVoltar, rotuloVoltar = 'Voltar'
   }
 
   async function excluirMeta(id: string) {
-    await supabase.from('metas').delete().eq('id', id)
+    const { error } = await supabase.from('metas').delete().eq('id', id)
+    if (error) avisarMeta('Não foi possível excluir a meta', 'erro')
     carregar()
   }
 

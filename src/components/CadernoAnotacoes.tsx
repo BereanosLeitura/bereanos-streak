@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pctLido } from '../lib/regras'
 import { createPortal } from 'react-dom'
 import { supabase, type Perfil } from '../lib/supabase'
 import { entreAspas } from '../lib/regras'
@@ -40,7 +41,7 @@ export default function CadernoAnotacoes({ perfil, livro, paginaAtual, onFechar 
   }, [livro.id, perfil.id])
 
   const hoje = new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
-  const pct = Math.min(100, Math.round((paginaAtual / livro.paginas_totais) * 100))
+  const pct = pctLido(paginaAtual, livro.paginas_totais)
   const vazio = notas !== null && notas.length === 0
 
   return createPortal(

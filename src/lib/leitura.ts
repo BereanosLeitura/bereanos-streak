@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pctLido } from './regras'
 import { supabase, type Perfil } from './supabase'
 import { db } from './db-local'
 import { guardarTela, lerTela, momentoDaBusca } from './cacheTela'
@@ -113,9 +114,10 @@ export function useMinhaLeitura(perfil: Perfil, livro: LivroBasico) {
     const doLivro = lista.filter((r) => r.livro_id === livro.id)
     const paginasLivro = Math.min(
       livro.paginas_totais,
-      Math.round(doLivro.reduce((s, r) => s + paginasEquivalentes(r, ritmo), 0))
+      // para baixo: 207,6 páginas (minutos convertidos) ainda não é a última página
+      Math.floor(doLivro.reduce((s, r) => s + paginasEquivalentes(r, ritmo), 0) + 1e-6)
     )
-    const pct = Math.min(100, Math.round((paginasLivro / livro.paginas_totais) * 100))
+    const pct = pctLido(paginasLivro, livro.paginas_totais)
     const porDia = paginasPorDia(lista, ritmo)
     const seq = sequenciaAtual(new Set(porDia.keys()))
     const hojeChave = chaveDia(new Date())

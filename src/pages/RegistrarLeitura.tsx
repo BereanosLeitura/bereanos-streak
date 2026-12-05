@@ -114,7 +114,6 @@ function FormRegistro({ perfil, livro, seletor, pendente, onRegistrado, onAnotar
   const [notaNoMural, setNotaNoMural] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [confirmando, setConfirmando] = useState<string | null>(null)
   const [verTodos, setVerTodos] = useState(false)
   const avisar = useAviso()
 
@@ -206,7 +205,6 @@ function FormRegistro({ perfil, livro, seletor, pendente, onRegistrado, onAnotar
 
   const [ocultos, setOcultos] = useState<Set<string>>(new Set())
   function apagar(id: string) {
-    setConfirmando(null)
     apagarComDesfazer({
       avisar, texto: 'Registro apagado',
       esconder: () => setOcultos((s) => new Set(s).add(id)),

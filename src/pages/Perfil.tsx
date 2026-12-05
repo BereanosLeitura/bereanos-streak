@@ -1,4 +1,5 @@
 import DocumentosClube from '../components/DocumentosClube'
+import { pctLido } from '../lib/regras'
 import AjustarFoto from '../components/AjustarFoto'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatarTempo, tempoManual } from '../lib/tempo'
@@ -287,8 +288,8 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           <p className="legenda -mt-2 mb-3">Toque num livro para ver seu histórico, suas anotações e o mural daquele ciclo.</p>
           <ul className="space-y-2.5">
             {livros.map((l) => {
-              const lidas = Math.min(l.paginas_totais, Math.round((registros ?? []).filter((r) => r.livro_id === l.id).reduce((s, r) => s + paginasEquivalentes(r, ritmoNum), 0)))
-              const p = Math.round((lidas / l.paginas_totais) * 100)
+              const lidas = Math.min(l.paginas_totais, Math.floor((registros ?? []).filter((r) => r.livro_id === l.id).reduce((s, r) => s + paginasEquivalentes(r, ritmoNum), 0) + 1e-6))
+              const p = pctLido(lidas, l.paginas_totais)
               return (
                 <li key={l.id}>
                   <button onClick={() => onAbrirLivro(l.id)} className="cartao w-full p-3 flex items-center gap-3 text-left hover:border-dourado/50 transition-colors">

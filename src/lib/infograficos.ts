@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { pctLido } from './regras'
 import { terminouLivro } from './regras'
 import { tempoManual } from './tempo'
 import { chaveDia, maiorSequencia, paginasEquivalentes, type RegistroBasico } from './estatisticas'
@@ -102,7 +103,7 @@ export async function calcularRetrospectiva(
   const minutos = (s.data ?? []).reduce((x, y) => x + (y.duracao_minutos ?? 0), 0) + await tempoManual(membroId, { livroId: livro.id })
   return {
     paginas,
-    pct: Math.min(100, Math.round((paginas / livro.paginas_totais) * 100)),
+    pct: pctLido(paginas, livro.paginas_totais),
     dias: porDia.size,
     maiorSequencia: maiorSequencia(new Set(porDia.keys())),
     sessoes: (s.data ?? []).length,

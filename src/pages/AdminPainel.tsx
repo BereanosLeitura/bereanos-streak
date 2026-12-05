@@ -101,8 +101,10 @@ function CicloAtual({ livro, adminId, resumo, onMudou, onAbrirEncontro }: { livr
     if (error) return avisar('Não foi possível salvar o encontro', 'erro')
     if (!limpar && dados.encontro_em) {
       // mantém o Modo Encontro (roteiro e presença) com a mesma data e local
-      if (atual) await supabase.from('encontros').update({ data: dados.encontro_em, local: dados.encontro_local, updated_at: new Date().toISOString() }).eq('id', atual.id)
-      else await supabase.from('encontros').insert({ livro_id: livro.id, data: dados.encontro_em, local: dados.encontro_local, roteiro: ROTEIRO_PADRAO })
+      const { error: erroEnc } = atual
+        ? await supabase.from('encontros').update({ data: dados.encontro_em, local: dados.encontro_local, updated_at: new Date().toISOString() }).eq('id', atual.id)
+        : await supabase.from('encontros').insert({ livro_id: livro.id, data: dados.encontro_em, local: dados.encontro_local, roteiro: ROTEIRO_PADRAO })
+      if (erroEnc) { onMudou(); return avisar('A data foi salva, mas o roteiro do encontro não acompanhou. Salve de novo.', 'erro') }
     }
     if (limpar) {
       // cancela o encontro marcado (o que já aconteceu fica no histórico)

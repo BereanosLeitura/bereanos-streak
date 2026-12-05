@@ -1,4 +1,5 @@
 import { supabase, type Perfil } from './supabase'
+import { pctLido } from './regras'
 import { paginasEquivalentes } from './estatisticas'
 import type { LivroAtivo } from '../pages/Inicio'
 
@@ -42,7 +43,7 @@ export async function buscarPendentes(perfil: Perfil): Promise<LivroPendente[]> 
     })
     .map((l) => {
       const lidas = Math.round(porLivro.get(l.id) ?? 0)
-      return { ...l, paginasLidas: lidas, pct: Math.round((lidas / l.paginas_totais) * 100) }
+      return { ...l, paginasLidas: lidas, pct: pctLido(lidas, l.paginas_totais) }
     })
 }
 

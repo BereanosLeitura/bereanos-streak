@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pctLido } from '../lib/regras'
 import { BarraBrilho } from '../components/BarraBrilho'
 import { tempoManual, formatarTempo, formatarTempoEstimado } from '../lib/tempo'
 import { supabase, type Perfil } from '../lib/supabase'
@@ -113,7 +114,6 @@ export default function LivroDetalhe({ perfil, livroId, onVoltar, rotuloVoltar =
   const mural = notas.filter((n) => n.compartilhada)
   const minutos = sessoes.reduce((a, s) => a + (s.duracao_minutos ?? 0), 0)
 
-  const [confirmandoReg, setConfirmandoReg] = useState<string | null>(null)
 
   function atualizarRetro(l: Livro | null = livro) {
     if (l) calcularRetrospectiva(perfil.id, perfil.ritmo_leitura_min_por_pagina || 2, l).then(setRetro).catch(() => setRetro(null))
@@ -130,7 +130,6 @@ export default function LivroDetalhe({ perfil, livroId, onVoltar, rotuloVoltar =
   }
 
   function apagarRegistro(id: string) {
-    setConfirmandoReg(null)
     const antes = registros
     apagarComDesfazer({
       avisar, texto: 'Registro apagado',
@@ -170,7 +169,7 @@ export default function LivroDetalhe({ perfil, livroId, onVoltar, rotuloVoltar =
     )
   }
 
-  const pct = Math.min(100, Math.round((dados.paginas / livro.paginas_totais) * 100))
+  const pct = pctLido(dados.paginas, livro.paginas_totais)
 
   return (
     <div className="min-h-screen px-5 pt-6 pb-28">

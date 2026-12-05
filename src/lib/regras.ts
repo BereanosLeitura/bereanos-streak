@@ -63,6 +63,16 @@ export function equilibrarLinhas(linhas: string[], medir: (s: string) => number,
   return [...linhas.slice(0, -2), anterior.slice(0, -1).join(' '), nova]
 }
 
+/**
+ * Porcentagem lida, igual em todas as telas: 100% só com a última página
+ * (207 de 208 não arredonda para "concluído") e nunca 0% depois de começar.
+ */
+export function pctLido(paginas: number, total: number): number {
+  if (!total || total <= 0 || paginas <= 0) return 0
+  if (paginas >= total) return 100
+  return Math.max(1, Math.min(99, Math.round((paginas / total) * 100)))
+}
+
 /** "Ana", "Ana e Bia", "Ana, Bia e Caio". */
 export function juntarNomes(nomes: string[]): string {
   if (nomes.length <= 1) return nomes[0] ?? ''

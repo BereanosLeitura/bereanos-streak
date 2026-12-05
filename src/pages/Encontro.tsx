@@ -314,6 +314,7 @@ export default function Encontro({ perfil, livro, onVoltar, rotuloVoltar = 'Volt
 
 function EditarCabecalho({ enc, membros, onSalvar }: { enc: EncontroRow; membros: Membro[]; onSalvar: (c: Partial<EncontroRow>) => void }) {
   const [aberto, setAberto] = useState(false)
+  const avisar = useAviso()
   const [data, setData] = useState(paraCampo(enc.data))
   const [local, setLocal] = useState(enc.local ?? '')
   const [mediador, setMediador] = useState(enc.mediador ?? '')
@@ -332,7 +333,9 @@ function EditarCabecalho({ enc, membros, onSalvar }: { enc: EncontroRow; membros
         <button onClick={async () => {
           const iso = data ? new Date(data).toISOString() : enc.data
           onSalvar({ data: iso, local: local.trim() || null, mediador: mediador.trim() || null, anotador_id: anotador || null })
-          await supabase.from('livros').update({ encontro_em: iso, encontro_local: local.trim() || null }).eq('id', enc.livro_id)
+          // a data e o local também vão para o livro: é o que o Início de todos mostra
+          const { error } = await supabase.from('livros').update({ encontro_em: iso, encontro_local: local.trim() || null }).eq('id', enc.livro_id)
+          if (error) avisar('O encontro foi salvo, mas o Início ainda mostra a data antiga. Tente salvar de novo.', 'erro')
           setAberto(false)
         }} className="botao-primario">Salvar</button>
         <button onClick={() => setAberto(false)} className="botao-secundario">Cancelar</button>
@@ -444,7 +447,8 @@ function RegistrarEncontroPassado({ livro, adminId, onRegistrado }: { livro: Liv
   const [local, setLocal] = useState('')
   const [salvando, setSalvando] = useState(false)
   const avisar = useAviso()
-  const hoje = new Date().toISOString().slice(0, 10)
+  // dia local (em UTC, depois das 21h já seria amanhã)
+  const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
   async function salvar() {
     if (!data) return avisar('Informe a data do encontro', 'erro')
     const [a, m, d] = data.split('-').map(Number)

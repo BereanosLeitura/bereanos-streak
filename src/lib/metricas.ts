@@ -1,4 +1,5 @@
 import { supabase, type Perfil } from './supabase'
+import { pctLido } from './regras'
 import { chaveDia, paginasEquivalentes, type RegistroBasico } from './estatisticas'
 import { planoCiclo } from './infograficos'
 import { buscarConclusoes } from './pendentes'
@@ -139,13 +140,13 @@ export async function calcularMetricas(perfil: Perfil, livro: LivroMetricas): Pr
     .filter((l) => porLivroMeu.has(l.id))
     .map((l) => {
       const p = Math.min(l.paginas_totais, porLivroMeu.get(l.id) ?? 0)
-      return { titulo: l.titulo, paginas: Math.round(p), pct: terminouMarcado(l.id, perfil.id) ? 100 : Math.round((p / l.paginas_totais) * 100) }
+      return { titulo: l.titulo, paginas: Math.round(p), pct: terminouMarcado(l.id, perfil.id) ? 100 : pctLido(p, l.paginas_totais) }
     })
 
   const voce: MetricasVoce = {
     ciclo: {
       paginas: Math.round(pagCiclo),
-      pct: Math.round((pagCiclo / livro.paginas_totais) * 100),
+      pct: pctLido(pagCiclo, livro.paginas_totais),
       dias: diasCiclo.size,
       mediaPorDia: diasCiclo.size ? Math.round(pagCiclo / diasCiclo.size) : 0,
       minutos: Math.round(minutosCiclo),

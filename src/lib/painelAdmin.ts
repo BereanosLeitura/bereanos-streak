@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { pctLido } from './regras'
 import { chaveDia, paginasEquivalentes, diasAte } from './estatisticas'
 import { buscarConclusoes } from './pendentes'
 import { planoCiclo } from './infograficos'
@@ -72,13 +73,13 @@ export async function resumoDoCiclo(livro: LivroDoCiclo): Promise<ResumoCiclo> {
 
   const hoje = chaveDia(new Date())
   const membros: MembroNoCiclo[] = perfis.map((q) => {
-    const lidas = Math.min(Math.round(paginas.get(q.id) ?? 0), livro.paginas_totais)
+    const lidas = Math.min(Math.floor((paginas.get(q.id) ?? 0) + 1e-6), livro.paginas_totais)
     const marcado = conc.get(`${livro.id}:${q.id}`) === 'terminou'
     return {
       id: q.id,
       nome: q.nome_exibicao,
       paginas: lidas,
-      pct: livro.paginas_totais ? Math.round((lidas / livro.paginas_totais) * 100) : 0,
+      pct: marcado ? 100 : pctLido(lidas, livro.paginas_totais),
       ultima: ultima.get(q.id) ?? null,
       terminou: marcado || lidas >= livro.paginas_totais,
       semPrimeiroAcesso: !!q.senha_temporaria

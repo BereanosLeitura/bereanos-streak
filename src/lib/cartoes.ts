@@ -452,12 +452,6 @@ function desenharLogoAltura(ctx: CanvasRenderingContext2D, img: HTMLImageElement
   return largura
 }
 
-function cobrir(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const r = Math.max(w / img.width, h / img.height)
-  const sw = w / r
-  const sh = h / r
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
-}
 
 function ornamento(ctx: CanvasRenderingContext2D, cx: number, y: number, largura: number, cor = C.dourado) {
   ctx.save()

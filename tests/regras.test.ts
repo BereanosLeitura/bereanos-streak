@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13, paginaSugerida, equilibrarLinhas } from '../src/lib/regras.ts'
+import { formatarTempo, formatarTempoEstimado, marcoAtravessado, aFrente, dataDoRegistro, juntarNomes, terminouLivro, dataLocal, limitesDoPeriodo, entreAspas, isbnDoLink, isbn10para13, paginaSugerida, equilibrarLinhas, pctLido } from '../src/lib/regras.ts'
 import { contar, chaveDia, paginasEquivalentes, paginasPorDia, sequenciaAtual, maiorSequencia, diasAte, diaRelativo, rotulosMeses, gradeSemanas } from '../src/lib/estatisticas.ts'
 import { esquecerTelas, guardarTela, lerTela, momentoDaBusca, mudarTelas } from '../src/lib/cacheTela.ts'
 import { centavosDe, lembrete, mapaDeCompras, membrosDoLivro, pendenciasAntigas, reais, resumoCompras, type Compra } from '../src/lib/compras.ts'
@@ -66,6 +66,16 @@ test('compra dos livros: valores, resumo, pendências e lembrete', () => {
   assert.match(t, /livro Cartas \(R\$ 50,00\)/)
   assert.match(t, /chave é: ana@pix/)
   assert.match(lembrete('Bia', [{ titulo: 'A', valor: 1000 }, { titulo: 'B', valor: 2000 }]), /livros A \(R\$ 10,00\) e B \(R\$ 20,00\), total de R\$ 30,00/)
+})
+
+test('porcentagem lida: 100% só com a última página', () => {
+  assert.equal(pctLido(207, 208), 99) // 99,5% não vira "concluído"
+  assert.equal(pctLido(208, 208), 100)
+  assert.equal(pctLido(250, 208), 100)
+  assert.equal(pctLido(1, 400), 1) // começou: nunca 0%
+  assert.equal(pctLido(0, 208), 0)
+  assert.equal(pctLido(104, 208), 50)
+  assert.equal(pctLido(10, 0), 0)
 })
 
 test('sem palavra sozinha na última linha', () => {

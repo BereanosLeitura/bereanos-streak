@@ -116,7 +116,6 @@ export default function Ano({ perfil, onVoltar }: { perfil: Perfil; onVoltar: ()
   // imagem para compartilhar (modelo Retrospectiva com o ano no lugar do livro)
   useEffect(() => {
     if (!d || !canvas.current || d.paginas === 0) return
-    const fmt = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')
     desenharLeitura(canvas.current, 'retrospectiva', formato, {
       titulo: String(ano), autor: null, capa: null, pct: 0, paginas: d.paginas, total: d.paginas, sequencia: 0, nome: perfil.nome_exibicao, foto: null,
       retro: {
