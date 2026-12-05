@@ -33,7 +33,7 @@ Protótipo pessoal de Felipe para acompanhar a leitura coletiva do Clube do Livr
 | Parte | Onde | Para que serve |
 |---|---|---|
 | Código | GitHub `BereanosLeitura/bereanos-streak`, branch `main` | A `main` é a versão oficial. Tudo o que entra nela vai para o ar. |
-| Site | Vercel, projeto `bereanos-streak` | Publica sozinho a cada envio para a `main`. Endereço: bereanos-streak.vercel.app |
+| Site | Vercel, projeto `bereanos-streak` | Publica sozinho a cada envio para a `main`. Endereço: bereanos-leitura.vercel.app (o antigo, bereanos-streak.vercel.app, continua abrindo o mesmo app) |
 | Banco, login e capas | Supabase | Tabelas, regras de acesso (RLS), contas e a função `admin-membros`. |
 | Pasta no computador | `Desktop\Bereano` | `Testar.bat` e `Publicar.bat` na raiz, este projeto e a pasta `documentos` (discursos e apresentações). |
 

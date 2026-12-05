@@ -17,12 +17,13 @@ export async function chamarAdmin<T = Record<string, unknown>>(acao: string, dad
   return data as T
 }
 
-// Endereço que vai na mensagem para o membro. Na versão de teste da Vercel
-// (endereço com "-git-") manda o app oficial, para ninguém entrar pelo teste.
-const APP_OFICIAL = 'https://bereanos-streak.vercel.app'
+// Endereço que vai na mensagem para o membro: sempre o app oficial, mesmo
+// quando o admin está no link de teste ou no endereço antigo (bereanos-streak).
+// Só no computador (localhost) usa o próprio endereço, para testar.
+const APP_OFICIAL = 'https://bereanos-leitura.vercel.app'
 export function enderecoDoApp(): string {
   if (typeof window === 'undefined') return APP_OFICIAL
-  return window.location.hostname.includes('-git-') ? APP_OFICIAL : window.location.origin
+  return /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname) ? window.location.origin : APP_OFICIAL
 }
 
 export function mensagemAcesso(nome: string, email: string, senha: string, nova = false): string {
