@@ -300,3 +300,16 @@ test('isbnDoLink lê o ISBN do link da Amazon e recusa o Kindle', () => {
   assert.equal(isbnDoLink('https://www.amazon.com.br/Cartas-ebook/dp/B07ABCDEFG'), 'kindle')
   assert.equal(isbnDoLink('https://www.amazon.com.br/s?k=lewis'), null)
 })
+
+import { falhaDefinitiva } from '../src/lib/falhaEnvio.ts'
+
+test('falhaDefinitiva: recusa do banco não volta a tentar; falha de rede sim', () => {
+  assert.equal(falhaDefinitiva({ code: '23503' }), true) // livro apagado
+  assert.equal(falhaDefinitiva({ code: '23514' }), true) // valor fora do limite
+  assert.equal(falhaDefinitiva({ code: '22P02' }), true) // valor inválido
+  assert.equal(falhaDefinitiva({ code: '42501' }), true) // sem permissão (RLS)
+  assert.equal(falhaDefinitiva({ code: '' }), false) // sem internet
+  assert.equal(falhaDefinitiva({ code: 'PGRST301' }), false) // sessão vencida
+  assert.equal(falhaDefinitiva(new TypeError('Failed to fetch')), false)
+  assert.equal(falhaDefinitiva(null), false)
+})

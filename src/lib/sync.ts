@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { db, type RegistroLeituraLocal, type SessaoPomodoroLocal } from './db-local'
 import { mudarTelas } from './cacheTela'
 import type { LeituraGuardada } from './leitura'
+import { falhaDefinitiva } from './falhaEnvio'
 
 // Sincroniza tudo que está pendente no IndexedDB com o Supabase.
 // Chamado: ao abrir o app, ao voltar a ficar online, e logo após criar um registro.
@@ -11,14 +12,29 @@ import type { LeituraGuardada } from './leitura'
 // Uma sincronização por vez: chamadas que chegam durante uma em andamento
 // esperam a mesma, em vez de enviar os mesmos itens em paralelo.
 let emAndamento: Promise<void> | null = null
+// Pedido que chegou durante um envio: pode trazer registro novo, que o envio
+// em andamento não viu. Ao terminar, roda mais uma vez.
+let deNovo = false
 
-export async function sincronizarTudo() {
+/** Quem está logado agora. Só os registros desta pessoa sobem e entram na contagem:
+ *  os de outra conta no mesmo celular seriam recusados pelo banco. */
+async function membroLogado(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }))
+  return data.session?.user.id ?? null
+}
+
+export async function sincronizarTudo(): Promise<void> {
   if (!navigator.onLine) return
-  if (emAndamento) return emAndamento
+  if (emAndamento) { deNovo = true; return emAndamento }
   emAndamento = (async () => {
     try {
-      await sincronizarRegistros()
-      await sincronizarPomodoros()
+      do {
+        deNovo = false
+        const membro = await membroLogado()
+        if (!membro) return
+        await sincronizarRegistros(membro)
+        await sincronizarPomodoros(membro)
+      } while (deNovo && navigator.onLine)
     } finally {
       emAndamento = null
     }
@@ -26,8 +42,9 @@ export async function sincronizarTudo() {
   return emAndamento
 }
 
-async function sincronizarRegistros() {
-  const pendentes = await db.registros.where('sync_status').anyOf('pendente', 'erro').toArray()
+async function sincronizarRegistros(membro: string) {
+  const pendentes = await db.registros.where('membro_id').equals(membro)
+    .filter((r) => r.sync_status === 'pendente' || r.sync_status === 'erro').toArray()
   for (const r of pendentes) {
     try {
       const { error } = await supabase.from('registros_leitura').upsert({
@@ -44,14 +61,15 @@ async function sincronizarRegistros() {
       }, { onConflict: 'id', ignoreDuplicates: true })
       if (error) throw error
       await db.registros.update(r.id, { sync_status: 'sincronizado' })
-    } catch {
-      await db.registros.update(r.id, { sync_status: 'erro' })
+    } catch (erro) {
+      await db.registros.update(r.id, { sync_status: falhaDefinitiva(erro) ? 'recusado' : 'erro' })
     }
   }
 }
 
-async function sincronizarPomodoros() {
-  const pendentes = await db.sessoesPomodoro.where('sync_status').anyOf('pendente', 'erro').toArray()
+async function sincronizarPomodoros(membro: string) {
+  const pendentes = await db.sessoesPomodoro.where('membro_id').equals(membro)
+    .filter((s) => s.sync_status === 'pendente' || s.sync_status === 'erro').toArray()
   for (const s of pendentes) {
     try {
       const { error } = await supabase.from('sessoes_pomodoro').upsert({
@@ -65,16 +83,31 @@ async function sincronizarPomodoros() {
       })
       if (error) throw error
       await db.sessoesPomodoro.update(s.id, { sync_status: 'sincronizado' })
-    } catch {
-      await db.sessoesPomodoro.update(s.id, { sync_status: 'erro' })
+    } catch (erro) {
+      await db.sessoesPomodoro.update(s.id, { sync_status: falhaDefinitiva(erro) ? 'recusado' : 'erro' })
     }
   }
 }
 
-export async function contarPendentes(): Promise<number> {
-  const a = await db.registros.where('sync_status').notEqual('sincronizado').count()
-  const b = await db.sessoesPomodoro.where('sync_status').notEqual('sincronizado').count()
-  return a + b
+/** Registros de quem está logado: os que ainda vão subir e os que o banco recusou. */
+export async function contarPendentes(): Promise<{ esperando: number; recusados: number }> {
+  const membro = await membroLogado()
+  if (!membro) return { esperando: 0, recusados: 0 }
+  const contar = async (status: (s: string) => boolean) =>
+    (await db.registros.where('membro_id').equals(membro).filter((r) => status(r.sync_status)).count()) +
+    (await db.sessoesPomodoro.where('membro_id').equals(membro).filter((s) => status(s.sync_status)).count())
+  return {
+    esperando: await contar((s) => s === 'pendente' || s === 'erro'),
+    recusados: await contar((s) => s === 'recusado')
+  }
+}
+
+/** "Dispensar": tira do aparelho os registros que o banco recusou de vez. */
+export async function dispensarRecusados() {
+  const membro = await membroLogado()
+  if (!membro) return
+  await db.registros.where('membro_id').equals(membro).filter((r) => r.sync_status === 'recusado').delete()
+  await db.sessoesPomodoro.where('membro_id').equals(membro).filter((s) => s.sync_status === 'recusado').delete()
 }
 
 export async function criarRegistroLeitura(dados: {

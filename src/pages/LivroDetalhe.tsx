@@ -125,7 +125,15 @@ export default function LivroDetalhe({ perfil, livroId, onVoltar, rotuloVoltar =
       avisar, texto: n.membro_id === perfil.id ? 'Anotação apagada' : 'Anotação retirada do mural',
       esconder: () => setNotas((l) => l.filter((x) => x.id !== n.id)),
       restaurar: () => setNotas(antes),
-      apagar: async () => { const ok = !(await supabase.from('anotacoes').delete().eq('id', n.id)).error; if (ok) atualizarRetro(); return ok }
+      apagar: async () => {
+        // Anotação de outro membro: o admin só tira do mural; o texto continua
+        // no caderno de quem escreveu (migração 0019), como em Notas.
+        const { error } = n.membro_id === perfil.id
+          ? await supabase.from('anotacoes').delete().eq('id', n.id)
+          : await supabase.rpc('retirar_do_mural', { anotacao: n.id })
+        if (!error) atualizarRetro()
+        return !error
+      }
     })
   }
 

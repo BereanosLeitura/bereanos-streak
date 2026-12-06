@@ -549,8 +549,10 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
     try {
       const { data: c } = await supabase.from('conquistas').select('id').eq('chave', 'compartilhou_jornada').single()
       if (!c) return
-      const { data: tem } = await supabase.from('membro_conquistas').select('id').eq('membro_id', perfil.id).eq('conquista_id', c.id).is('livro_id', null).maybeSingle()
-      if (!tem) await supabase.from('membro_conquistas').insert({ membro_id: perfil.id, conquista_id: c.id, livro_id: null })
+      // limit(1): se já houver linha repetida, o maybeSingle dava erro e cada
+      // compartilhamento criava mais uma (a migração 0029 impede repetir).
+      const { data: tem, error } = await supabase.from('membro_conquistas').select('id').eq('membro_id', perfil.id).eq('conquista_id', c.id).is('livro_id', null).limit(1)
+      if (!error && !tem?.length) await supabase.from('membro_conquistas').insert({ membro_id: perfil.id, conquista_id: c.id, livro_id: null })
     } catch {
       // não crítico
     }

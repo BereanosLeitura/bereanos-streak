@@ -13,7 +13,7 @@ export interface RegistroLeituraLocal {
   minutos_lidos: number | null
   tempo_minutos?: number | null // tempo informado à mão (não vira páginas)
   registrado_em: string
-  sync_status: 'pendente' | 'sincronizado' | 'erro'
+  sync_status: 'pendente' | 'sincronizado' | 'erro' | 'recusado' // recusado: o banco não aceita, não tenta de novo
 }
 
 export interface SessaoPomodoroLocal {
@@ -24,7 +24,7 @@ export interface SessaoPomodoroLocal {
   fim: string | null
   duracao_minutos: number | null
   status: 'em_andamento' | 'concluida' | 'cancelada'
-  sync_status: 'pendente' | 'sincronizado' | 'erro'
+  sync_status: 'pendente' | 'sincronizado' | 'erro' | 'recusado' // recusado: o banco não aceita, não tenta de novo
 }
 
 class AppDB extends Dexie {

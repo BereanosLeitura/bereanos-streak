@@ -14,6 +14,15 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (tinhaVersao) window.dispatchEvent(new Event('app-versao-nova'))
   })
+  // Celular que deixa o app aberto por dias: ao voltar para a tela, pergunta
+  // se há versão nova (no máximo uma vez por hora).
+  let ultimaChecagem = Date.now()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return
+    if (Date.now() - ultimaChecagem < 60 * 60 * 1000) return
+    ultimaChecagem = Date.now()
+    navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {})
+  })
 }
 
 window.addEventListener('beforeinstallprompt', (e) => {

@@ -91,7 +91,7 @@ export function useMinhaLeitura(perfil: Perfil, livro: LivroBasico) {
     // Junta o que foi lançado neste aparelho e ainda não chegou ao servidor.
     const ids = new Set(base.map((r) => r.id))
     const locais = await db.registros.where('membro_id').equals(perfil.id)
-      .filter((r) => r.sync_status !== 'sincronizado' && !ids.has(r.id)).toArray().catch(() => [])
+      .filter((r) => (r.sync_status === 'pendente' || r.sync_status === 'erro') && !ids.has(r.id)).toArray().catch(() => [])
     const juntos = [...base, ...locais.map(({ sync_status: _s, membro_id: _m, ...r }) => r as RegistroMeu)]
       .sort((a, b) => b.registrado_em.localeCompare(a.registrado_em))
     const novas = ((ss ?? []) as { fim: string | null; duracao_minutos: number | null; livro_id?: string }[])

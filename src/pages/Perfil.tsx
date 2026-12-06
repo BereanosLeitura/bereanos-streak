@@ -4,6 +4,7 @@ import AjustarFoto from '../components/AjustarFoto'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { formatarTempo, tempoManual } from '../lib/tempo'
 import { buscarConclusoes } from '../lib/pendentes'
+import { contarPendentes } from '../lib/sync'
 import { terminouLivro } from '../lib/regras'
 import { supabase, buscarTodas, type Perfil as TPerfil } from '../lib/supabase'
 import { useAviso } from '../components/Toast'
@@ -125,7 +126,19 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
     avisar('Perfil atualizado')
   }
 
+  // Antes de sair, avisa do que ficaria para trás neste aparelho:
+  // leituras ainda não enviadas e um Foco em andamento.
+  const [avisoSair, setAvisoSair] = useState<string | null>(null)
   async function sair() {
+    if (!avisoSair) {
+      const { esperando } = await contarPendentes().catch(() => ({ esperando: 0 }))
+      let focoAberto = false
+      try { focoAberto = !!localStorage.getItem('bereanos-streak-pomodoro-ativo') } catch { /* ok */ }
+      const partes: string[] = []
+      if (esperando > 0) partes.push(`${esperando === 1 ? 'Há 1 leitura ainda não enviada' : `Há ${esperando} leituras ainda não enviadas`}. Ela${esperando === 1 ? '' : 's'} só sobe${esperando === 1 ? '' : 'm'} quando você entrar de novo neste aparelho.`)
+      if (focoAberto) partes.push('O Foco em andamento será perdido.')
+      if (partes.length) { setAvisoSair(partes.join(' ')); return }
+    }
     await supabase.auth.signOut()
   }
 
@@ -469,8 +482,11 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
         <InstalarApp />
 
         <div className="mt-3"><TrocarSenha /></div>
+        {avisoSair && (
+          <p role="alert" className="mt-3 text-sm text-center text-texto/80 dark:text-bege/80">{avisoSair}</p>
+        )}
         <button onClick={sair} className="mt-3 w-full py-3 text-sm font-semibold text-red-700 dark:text-red-400 flex items-center justify-center gap-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/30">
-          <Icone nome="sair" className="w-4 h-4" /> Sair da conta
+          <Icone nome="sair" className="w-4 h-4" /> {avisoSair ? 'Sair mesmo assim' : 'Sair da conta'}
         </button>
       </div>
     </div>

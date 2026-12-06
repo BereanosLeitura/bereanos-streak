@@ -54,6 +54,8 @@ const AceitarConvite = sobDemanda(() => import('./pages/AceitarConvite'))
 // Cópia local do perfil e do livro: o app abre mesmo sem internet.
 const CACHE_PERFIL = 'bereanos-streak-cache-perfil'
 const CACHE_LIVRO = 'bereanos-streak-cache-livro'
+// Guardados no aparelho sem o id da pessoa: saem ao trocar de conta.
+const CHAVES_DA_PESSOA = ['bereanos-streak-pomodoro-ativo', 'bereanos-streak-intervalo', 'bereanos-streak-rascunho-cartao']
 function lerCache<T>(chave: string): T | null {
   try { const v = localStorage.getItem(chave); return v ? JSON.parse(v) as T : null } catch { return null }
 }
@@ -79,6 +81,8 @@ function Aplicativo() {
   const [sessaoChecada, setSessaoChecada] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [perfil, setPerfil] = useState<TPerfil | null>(null)
+  const [perfilFalhou, setPerfilFalhou] = useState(false) // não veio nem do servidor nem da cópia
+  const [tentativaPerfil, setTentativaPerfil] = useState(0)
   const [livro, setLivro] = useState<LivroAtivo | null | undefined>(undefined) // undefined = ainda não checou
   const [aba, setAba] = useState<Aba>('inicio')
   const [tema, setTema] = useState<TemaPreferido>(() => temaSalvoLocal())
@@ -155,6 +159,10 @@ function Aplicativo() {
         esquecerTelas()
         gravarCache(CACHE_PERFIL, null)
         gravarCache(CACHE_LIVRO, null)
+        // O que é de uma pessoa só não fica para quem entrar depois no mesmo
+        // celular: o Foco em andamento (seria salvo para a outra conta) e o
+        // rascunho do Compartilhar (pode ter texto de anotação privada).
+        for (const chave of CHAVES_DA_PESSOA) gravarCache(chave, null)
       }
       setUserId(session?.user.id ?? null)
     })
@@ -177,23 +185,33 @@ function Aplicativo() {
   useEffect(() => {
     if (!userId) {
       setPerfil(null)
+      setPerfilFalhou(false)
       setLivro(undefined)
       setPilha([])
       setAba('inicio')
       return
     }
+    let valendo = true
+    setPerfilFalhou(false)
+    // Internet muito lenta: depois de um tempo, oferece tentar de novo ou sair,
+    // em vez de deixar a pessoa presa no "Carregando seu perfil".
+    const demorou = setTimeout(() => { if (valendo) setPerfilFalhou(true) }, 12_000)
     buscarPerfilAtual().then((p) => {
+      if (!valendo) return
+      clearTimeout(demorou)
       // sem internet, usa a última cópia do perfil desta mesma conta
       const cache = lerCache<TPerfil>(CACHE_PERFIL)
       const final = p ?? (cache?.id === userId ? cache : null)
       setPerfil(final)
+      setPerfilFalhou(!final)
       if (p) gravarCache(CACHE_PERFIL, p)
       if (final) {
         aplicarTema(final.tema_preferido)
         setTema(final.tema_preferido)
       }
-    })
-  }, [userId])
+    }).catch(() => { if (valendo) { clearTimeout(demorou); setPerfilFalhou(true) } })
+    return () => { valendo = false; clearTimeout(demorou) }
+  }, [userId, tentativaPerfil])
 
   useEffect(() => {
     if (!perfil || perfil.senha_temporaria) return
@@ -245,7 +263,7 @@ function Aplicativo() {
   }
 
   // tela de abertura (index.html): sai quando a primeira tela de verdade está pronta
-  const pronto = sessaoChecada && (!userId || (!!perfil && (!!perfil.senha_temporaria || livro !== undefined)))
+  const pronto = sessaoChecada && (!userId || (!perfil && perfilFalhou) || (!!perfil && (!!perfil.senha_temporaria || livro !== undefined)))
   useEffect(() => { if (pronto) fecharAbertura() }, [pronto])
 
   if (convite && !userId) {
@@ -257,6 +275,19 @@ function Aplicativo() {
   }
   if (!sessaoChecada) return <TelaCarregando />
   if (!userId) return <Login />
+  if (!perfil && perfilFalhou) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
+        <Icone nome="livro" className="w-10 h-10 text-dourado" />
+        <h1 className="font-serif text-2xl text-marinho dark:text-bege mt-4">Não consegui abrir seu perfil</h1>
+        <p className="legenda mt-2 max-w-xs">Confira a internet e tente de novo. Se continuar, fale com o admin do clube.</p>
+        <div className="mt-8 w-full max-w-xs space-y-2">
+          <button onClick={() => { setPerfilFalhou(false); setTentativaPerfil((t) => t + 1) }} className="botao-primario">Tentar de novo</button>
+        </div>
+        <button onClick={() => supabase.auth.signOut()} className="botao-texto mt-6">Sair da conta</button>
+      </div>
+    )
+  }
   if (!perfil) return <TelaCarregando texto="Carregando seu perfil" />
   if (perfil.senha_temporaria) {
     return <CompletarPerfil userId={userId} onConcluido={() => buscarPerfilAtual().then(setPerfil)} />

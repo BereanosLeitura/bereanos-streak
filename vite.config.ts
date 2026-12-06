@@ -32,8 +32,10 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: 'fontes', cacheableResponse: { statuses: [0, 200] }, expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 365 } }
           },
+          // Capas e fotos ficam no aparelho. Os documentos do clube (links
+          // assinados, /object/sign/) não: cada link é novo e os PDFs enchiam o celular.
           {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/.*/i,
+            urlPattern: ({ url }) => /\.supabase\.co$/i.test(url.hostname) && url.pathname.startsWith('/storage/') && !url.pathname.includes('/object/sign/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'supabase-storage-cache',
