@@ -239,7 +239,8 @@ export async function desenharTextoIlustrado(ctx: Ctx, modelo: IlustradoTexto, f
       lado = tam * 1.36 * 3 - tam * 0.2
       ctx.font = `500 ${tam}px ${SERIFA}`
       linhas = quebrarComRecuo(ctx, resto, larg, lado + 26, 3)
-      if (Math.max(3, linhas.length) * tam * 1.36 <= fim - topo - extra) break
+      const cabe = linhas.every((l, i) => ctx.measureText(l).width <= (i < 3 ? larg - lado - 26 : larg))
+      if (cabe && Math.max(3, linhas.length) * tam * 1.36 <= fim - topo - extra) break
     }
     const alt = tam * 1.36
     const altTexto = Math.max(3, linhas.length) * alt
@@ -389,7 +390,9 @@ export async function desenharTextoIlustrado(ctx: Ctx, modelo: IlustradoTexto, f
       if (alt <= fim - topo && (!melhor || alt > melhor.alt)) melhor = { linhas, tams, alt }
     }
     if (!melhor) { const a = ajustar(ctx, texto, larg, fim - topo, f, 60, 26, 1); melhor = { linhas: a.linhas, tams: a.linhas.map(() => a.tam), alt: a.alturaTotal } }
-    ctx.fillStyle = forte; ctx.fillRect(M, z.topo, larg, 10); ctx.fillRect(M, z.topo + 18, larg, 3)
+    ctx.fillStyle = forte; 
+    const fio = d.parte && d.parte.n > 1 ? larg - 130 : larg // deixa lugar para o selo "1/2"
+    ctx.fillRect(M, z.topo, fio, 10); ctx.fillRect(M, z.topo + 18, fio, 3)
     let y = topo + (fim - topo - melhor.alt) / 2
     const maior = melhor.tams.indexOf(Math.max(...melhor.tams))
     melhor.linhas.forEach((l, i) => {

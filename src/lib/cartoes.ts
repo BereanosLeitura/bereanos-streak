@@ -371,7 +371,9 @@ export function ajustar(
     const linhas = quebrar(ctx, texto, larguraMax)
     const alturaLinha = tam * entrelinha
     const alturaTotal = linhas.length * alturaLinha
-    if (alturaTotal <= alturaMax) return { tam, linhas, alturaLinha, alturaTotal }
+    // palavra comprida ("Aproximemo-nos") não quebra: a letra diminui até ela caber na largura
+    const cabe = linhas.every((l) => ctx.measureText(l).width <= larguraMax)
+    if (cabe && alturaTotal <= alturaMax) return { tam, linhas, alturaLinha, alturaTotal }
   }
   ctx.font = fonte(minTam)
   let linhas = quebrar(ctx, texto, larguraMax)
@@ -763,7 +765,9 @@ export async function desenharTexto(canvas: HTMLCanvasElement, modelo: ModeloTex
 /** Divide um texto longo em partes que cabem bem em cada cartão (quebra entre frases). */
 export function dividirTexto(texto: string, limite: number): string[] {
   const limpo = texto.trim()
-  if (limpo.length <= limite) return [limpo]
+  // passou só um pouco: a letra diminui e fica numa imagem só, em vez de sobrar
+  // um pedaço de duas palavras na segunda
+  if (limpo.length <= limite * 1.2) return [limpo]
   const frases = limpo.split(/(?<=[.!?…;:])\s+/)
   const partes: string[] = []
   let atual = ''
@@ -794,7 +798,7 @@ export function limiteDeCaracteres(modelo: ModeloTexto, formato: Formato): numbe
   const fator: Partial<Record<ModeloTexto, number>> = {
     polaroid: 0.55, debate: 0.8, noturno: 0.85,
     'foto-faixa': 0.62, 'foto-dividida': 0.5, 'foto-moldura': 0.5, 'foto-destaque': 0.5, 'capa-livro': 0.7, editorial: 0.9, 'marca-texto': 0.75, 'post-it': 0.6,
-    iluminura: 0.7, vitral: 0.5, ceu: 0.75, cartaz: 0.5, carta: 0.65, azulejo: 0.6
+    iluminura: 0.7, vitral: 0.62, ceu: 0.75, cartaz: 0.62, carta: 0.7, azulejo: 0.65
   }
   return Math.round(base * (fator[modelo] ?? 1))
 }
@@ -844,7 +848,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
       recuo = ctx.measureText(inicial).width + tam * 0.4
       ctx.font = `400 ${tam}px ${SERIFA}`
       linhas = quebrarComRecuo(ctx, resto, larg, recuo, 3)
-      if (linhas.length * tam * 1.5 <= yFim - y) break
+      if (linhas.length * tam * 1.5 <= yFim - y && linhas.every((l, i) => ctx.measureText(l).width <= (i < 3 ? larg - recuo : larg))) break
     }
     const alt = tam * 1.5
     y += Math.max(0, (yFim - y - linhas.length * alt) * 0.35)
@@ -924,7 +928,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
       ctx.font = `500 ${tam}px ${mao}`
       linhas = quebrar(ctx, texto, W - M - 110)
       const altLinha = pautado ? passo * Math.max(1, Math.round((tam * 1.15) / passo)) : tam * 1.2
-      if (linhas.length * altLinha <= yFim - yIni) break
+      if (linhas.length * altLinha <= yFim - yIni && linhas.every((l) => ctx.measureText(l).width <= W - M - 110)) break
     }
     const altLinha = pautado ? passo * Math.max(1, Math.round((tam * 1.15) / passo)) : tam * 1.2
     // alinha a escrita em cima da pauta
