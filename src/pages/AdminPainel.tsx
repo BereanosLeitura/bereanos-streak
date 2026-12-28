@@ -18,6 +18,8 @@ import { resumoDoCiclo, mensagemDaSemana, type ResumoCiclo } from '../lib/painel
 import { BarraBrilho } from '../components/BarraBrilho'
 import RelatorioCiclo from '../components/RelatorioCiclo'
 import ComprasLivros from '../components/admin/ComprasLivros'
+import Confirmar from '../components/admin/Confirmar'
+import CapaLivro from '../components/CapaLivro'
 import LeiturasAnteriores from '../components/admin/LeiturasAnteriores'
 import type { LivroAtivo } from './Inicio'
 
@@ -124,10 +126,9 @@ function CicloAtual({ livro, adminId, resumo, onMudou, onAbrirEncontro }: { livr
       ) : (
         <div className="cartao p-5">
           <div className="flex gap-4">
-            {livro.capa_url
-              ? <img src={livro.capa_url} alt="" className="w-16 h-24 object-cover rounded shadow" />
-              : <div className="w-16 h-24 rounded border border-dourado/30 flex items-center justify-center"><Icone nome="livro" className="text-dourado" /></div>}
+            <CapaLivro titulo={livro.titulo} capa={livro.capa_url} mini className="w-[72px] shrink-0 shadow-md shadow-marinho/20" />
             <div className="min-w-0 flex-1">
+              <p className="text-sm text-dourado-escuro dark:text-dourado">Leitura do ciclo</p>
               <p className="font-serif text-xl text-marinho dark:text-bege leading-snug">{livro.titulo}</p>
               {livro.autor && <p className="legenda">{livro.autor}</p>}
               <p className="text-xs text-texto/65 dark:text-bege/55 mt-1">
@@ -178,6 +179,12 @@ function CicloAtual({ livro, adminId, resumo, onMudou, onAbrirEncontro }: { livr
 
 // Panorama do ciclo em uma olhada: onde o grupo está, quanto falta e o que
 // merece atenção. Sem ranking: números do conjunto, não classificação.
+/** Quantos dias tem o ciclo, contando o primeiro e o último. */
+function duracaoDoCiclo(l: LivroAtivo): number | null {
+  if (!l.ciclo_inicio || !l.ciclo_fim) return null
+  return Math.round((new Date(l.ciclo_fim + 'T12:00:00').getTime() - new Date(l.ciclo_inicio + 'T12:00:00').getTime()) / 86_400_000) + 1
+}
+
 function ComoEstaOCiclo({ livro, resumo }: { livro: LivroAtivo; resumo: ResumoCiclo }) {
   const [relatorio, setRelatorio] = useState(false)
   const r = resumo
@@ -198,7 +205,7 @@ function ComoEstaOCiclo({ livro, resumo }: { livro: LivroAtivo; resumo: ResumoCi
     <div className="cartao p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="titulo-secao">Como está o ciclo</h2>
-        {r.diasCorridos !== null && <span className="legenda shrink-0">dia {r.diasCorridos}</span>}
+        {r.diasCorridos !== null && <span className="legenda shrink-0">dia {r.diasCorridos}{r.diasRestantes !== null && !r.cicloVencido ? ` de ${duracaoDoCiclo(livro) ?? r.diasCorridos}` : ''}</span>}
       </div>
 
       <p className="font-serif text-[34px] leading-none text-marinho dark:text-bege mt-3 tabular">
@@ -207,15 +214,26 @@ function ComoEstaOCiclo({ livro, resumo }: { livro: LivroAtivo; resumo: ResumoCi
       </p>
       <BarraBrilho pct={r.mediaPct} faiscas={false} className="mt-3" rotulo={`média de ${r.mediaPct}% do livro`} />
 
-      <dl className="grid grid-cols-4 gap-2 mt-4 text-center">
+      <dl className="grid grid-cols-4 gap-1.5 mt-4 text-center">
         {numeros.map(([v, rot]) => (
-          <div key={rot}>
+          <div key={rot} className="rounded-xl bg-marinho/[0.04] dark:bg-bege/[0.05] px-1 py-2.5">
             <dt className="sr-only">{rot}</dt>
-            <dd className="font-serif text-xl text-marinho dark:text-bege tabular leading-none">{v}</dd>
+            <dd className="font-serif text-[19px] text-marinho dark:text-bege tabular leading-none whitespace-nowrap">{v}</dd>
             <p aria-hidden="true" className="text-[11px] text-texto/65 dark:text-bege/55 mt-1 leading-tight">{rot}</p>
           </div>
         ))}
       </dl>
+
+      {avisos.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {avisos.map((a, i) => (
+            <li key={i} className={`flex gap-2 text-sm leading-relaxed rounded-lg px-3 py-2 ${a.tom === 'alerta' ? 'bg-dourado/[0.12] text-marinho dark:text-bege' : 'bg-marinho/[0.04] dark:bg-bege/[0.05] text-texto/75 dark:text-bege/70'}`}>
+              <Icone nome={a.tom === 'alerta' ? 'alvo' : 'lampada'} className="w-4 h-4 shrink-0 mt-0.5 text-dourado" />
+              <span>{a.texto}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {r.metaDaSemana !== null && (
         <p className="text-sm text-texto/75 dark:text-bege/70 mt-4 leading-relaxed">
@@ -228,17 +246,6 @@ function ComoEstaOCiclo({ livro, resumo }: { livro: LivroAtivo; resumo: ResumoCi
       </button>
       <p className="legenda mt-1.5">Uma folha A4 com os números, quem participou, o encontro e o mural deste livro, para o arquivo do clube.</p>
       {relatorio && <RelatorioCiclo livro={livro} onFechar={() => setRelatorio(false)} />}
-
-      {avisos.length > 0 && (
-        <ul className="mt-4 space-y-2">
-          {avisos.map((a, i) => (
-            <li key={i} className={`flex gap-2 text-sm leading-relaxed rounded-lg px-3 py-2 ${a.tom === 'alerta' ? 'bg-dourado/[0.12] text-marinho dark:text-bege' : 'bg-marinho/[0.04] dark:bg-bege/[0.05] text-texto/75 dark:text-bege/70'}`}>
-              <Icone nome={a.tom === 'alerta' ? 'alvo' : 'lampada'} className="w-4 h-4 shrink-0 mt-0.5 text-dourado" />
-              <span>{a.texto}</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }
@@ -388,6 +395,7 @@ function Membros({ livroId, adminId, resumo }: { livroId: string | null; adminId
   const [mensagem, setMensagem] = useState<{ id: string; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [criando, setCriando] = useState(false)
+  const [confirmar, setConfirmar] = useState<'nova_senha' | 'suspender' | null>(null)
   const avisar = useAviso()
 
   async function carregar() {
@@ -421,6 +429,7 @@ function Membros({ livroId, adminId, resumo }: { livroId: string | null; adminId
       avisar(e instanceof Error ? e.message : 'Não foi possível concluir', 'erro')
     } finally {
       setOcupado(false)
+      setConfirmar(null)
     }
   }
 
@@ -458,12 +467,13 @@ function Membros({ livroId, adminId, resumo }: { livroId: string | null; adminId
             const a = auth.get(m.id)
             return (
               <li key={m.id} className="px-4 py-3">
-                <button onClick={() => { setAberto(aberto === m.id ? null : m.id); setMensagem(null) }} className="w-full flex items-center gap-3 text-left" aria-expanded={aberto === m.id}>
+                <button onClick={() => { setAberto(aberto === m.id ? null : m.id); setMensagem(null); setConfirmar(null) }} className="w-full flex items-center gap-3 text-left" aria-expanded={aberto === m.id}>
                   <Avatar nome={m.nome_exibicao} tamanho={34} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-[15px] text-marinho dark:text-bege truncate">
-                      {m.nome_exibicao}{m.role === 'admin' && <span className="text-xs text-dourado-escuro dark:text-dourado"> admin</span>}
-                      {a?.suspenso && <span className="text-xs text-red-700 dark:text-red-400"> suspenso</span>}
+                    <p className="flex items-center gap-2 text-[15px] font-medium text-marinho dark:text-bege">
+                      <span className="truncate">{m.nome_exibicao}</span>
+                      {m.role === 'admin' && <span className="selo shrink-0 !px-2 !py-0 !text-[11px]">admin</span>}
+                      {a?.suspenso && <span className="shrink-0 rounded-full border border-red-700/40 px-2 text-[11px] font-medium text-red-700 dark:text-red-400">suspenso</span>}
                     </p>
                     <p className="text-xs text-texto/65 dark:text-bege/55 truncate">
                       {m.senha_temporaria ? 'ainda não fez o primeiro acesso' : ultima.has(m.id) ? `leu ${tempoRelativo(ultima.get(m.id)!)}` : 'sem leitura neste livro'}
@@ -480,17 +490,28 @@ function Membros({ livroId, adminId, resumo }: { livroId: string | null; adminId
                       </div>
                     )}
                   </div>
-                  <Icone nome="seta-direita" className={`w-4 h-4 text-texto/30 dark:text-bege/30 transition-transform ${aberto === m.id ? 'rotate-90' : ''}`} />
+                  <Icone nome="abrir" className={`w-5 h-5 shrink-0 text-texto/60 dark:text-bege/55 transition-transform ${aberto === m.id ? 'rotate-180' : ''}`} />
                 </button>
                 {aberto === m.id && (
-                  <div className="mt-3 pl-[46px] space-y-2">
+                  <div className="mt-3.5 mb-1 space-y-3 animate-subir-suave">
                     {a?.email && <p className="text-xs text-texto/65 dark:text-bege/55 break-all">{a.email}{a.ultimo_acesso ? `, último login ${tempoRelativo(a.ultimo_acesso)}` : ''}</p>}
-                    <div className="flex flex-wrap gap-2">
-                      <button disabled={ocupado} onClick={() => acao(m, 'nova_senha')} className="rounded-lg border border-marinho/15 dark:border-bege/15 px-3 py-1.5 text-sm font-semibold text-marinho dark:text-bege">Gerar nova senha</button>
-                      {m.id !== adminId && (a?.suspenso
-                        ? <button disabled={ocupado} onClick={() => acao(m, 'reativar')} className="rounded-lg border border-marinho/15 dark:border-bege/15 px-3 py-1.5 text-sm font-semibold text-marinho dark:text-bege">Reativar acesso</button>
-                        : <button disabled={ocupado} onClick={() => acao(m, 'suspender')} className="rounded-lg border border-red-700/30 px-3 py-1.5 text-sm font-semibold text-red-700 dark:text-red-400">Suspender acesso</button>)}
-                    </div>
+                    {confirmar ? (
+                      <Confirmar
+                        ocupado={ocupado} perigo={confirmar === 'suspender'}
+                        acao={confirmar === 'suspender' ? 'Suspender' : 'Gerar senha'}
+                        texto={confirmar === 'suspender'
+                          ? `${m.nome_exibicao} não vai mais conseguir entrar no app até você reativar. Se já estiver com o app aberto, pode continuar por até 1 hora. Nada é apagado.`
+                          : `A senha atual de ${m.nome_exibicao} deixa de valer, e você recebe uma nova para enviar.`}
+                        onCancelar={() => setConfirmar(null)} onConfirmar={() => acao(m, confirmar)}
+                      />
+                    ) : (
+                      <div className={`grid gap-2 ${m.id !== adminId ? 'grid-cols-2' : ''}`}>
+                        <button disabled={ocupado} onClick={() => setConfirmar('nova_senha')} className="botao-secundario !py-2.5 text-sm">Nova senha</button>
+                        {m.id !== adminId && (a?.suspenso
+                          ? <button disabled={ocupado} onClick={() => acao(m, 'reativar')} className="botao-secundario !py-2.5 text-sm">Reativar acesso</button>
+                          : <button disabled={ocupado} onClick={() => setConfirmar('suspender')} className="rounded-xl border border-red-700/35 py-2.5 text-sm font-semibold text-red-700 dark:text-red-400 disabled:opacity-50">Suspender acesso</button>)}
+                      </div>
+                    )}
                     {mensagem?.id === m.id && (
                       <div className="rounded-lg bg-marinho/[0.03] dark:bg-bege/[0.04] p-3 space-y-2">
                         <p className="text-sm whitespace-pre-wrap text-texto dark:text-bege select-all">{mensagem.texto}</p>
@@ -498,7 +519,7 @@ function Membros({ livroId, adminId, resumo }: { livroId: string | null; adminId
                       </div>
                     )}
                     <LeiturasAnteriores membroId={m.id} nome={m.nome_exibicao} />
-                    <p className="text-[11px] text-texto/65 dark:text-bege/55">Suspender bloqueia o login sem apagar nada. Reavaliar a permanência de alguém é decisão do grupo (metade mais 1).</p>
+                    <p className="text-[11px] text-texto/65 dark:text-bege/55">Reavaliar a permanência de alguém é decisão do grupo (metade mais 1).</p>
                   </div>
                 )}
               </li>
@@ -661,7 +682,7 @@ function ConfigClube({ livro, resumo, adminId, onAbrirIndicacoes }: { livro: Liv
   )
 }
 
-interface LivroCiclo { id: string; titulo: string; autor: string | null; capa_url: string | null; status: 'ativo' | 'concluido'; created_at: string }
+interface LivroCiclo { id: string; titulo: string; autor: string | null; capa_url: string | null; status: 'ativo' | 'concluido'; created_at: string; ciclo_inicio: string | null; ciclo_fim: string | null }
 
 /**
  * Todos os ciclos já cadastrados. Permite reabrir um ciclo concluído por engano
@@ -698,18 +719,22 @@ function GerenciarCiclos({ ativoId, onMudou }: { ativoId: string | null; onMudou
         <ul className="divide-y divide-marinho/[0.07] dark:divide-bege/[0.08]">
           {livros.map((l) => (
             <li key={l.id} className="py-3 flex items-center gap-3">
+              <CapaLivro titulo={l.titulo} capa={l.capa_url} mini className="w-9 shrink-0 shadow-sm" />
               <div className="flex-1 min-w-0">
-                <p className="text-[15px] font-semibold text-marinho dark:text-bege truncate">{l.titulo}</p>
-                <p className="text-xs text-texto/65 dark:text-bege/55">{l.status === 'ativo' ? 'leitura atual' : 'concluído'}, cadastrado em {formatarData(l.created_at)}</p>
+                <p className="font-serif text-[17px] leading-snug text-marinho dark:text-bege line-clamp-2">{l.titulo}</p>
+                <p className="text-xs text-texto/65 dark:text-bege/55 mt-0.5">
+                  {l.status === 'ativo' && <span className="font-semibold text-dourado-escuro dark:text-dourado">Leitura atual · </span>}
+                  {l.ciclo_inicio && l.ciclo_fim ? `${formatarData(l.ciclo_inicio)} a ${formatarData(l.ciclo_fim, { day: 'numeric', month: 'short', year: 'numeric' })}` : `cadastrado em ${formatarData(l.created_at)}`}
+                </p>
               </div>
               <button onClick={() => setRelatorio(l as unknown as LivroRelatorio)} aria-label={`Relatório do ciclo de ${l.titulo}`}
-                className="p-2 text-texto/45 dark:text-bege/45">
+                className="w-11 h-11 -mr-3 shrink-0 flex items-center justify-center rounded-full text-texto/65 dark:text-bege/60 hover:text-dourado-escuro dark:hover:text-dourado">
                 <Icone nome="baixar" className="w-4 h-4" />
               </button>
               {l.status === 'concluido' && !ativoId && (
                 <button onClick={() => reabrir(l)} className="text-xs font-semibold text-dourado-escuro dark:text-dourado px-2 py-1">Reabrir</button>
               )}
-              <button onClick={() => setExcluindo(l)} aria-label={`Excluir ${l.titulo}`} className="p-2 text-texto/35 dark:text-bege/35 hover:text-red-700 dark:hover:text-red-400">
+              <button onClick={() => setExcluindo(l)} aria-label={`Excluir ${l.titulo}`} className="w-11 h-11 -mr-3 shrink-0 flex items-center justify-center rounded-full text-texto/65 dark:text-bege/60 hover:text-red-700 dark:hover:text-red-400">
                 <Icone nome="lixeira" className="w-4 h-4" />
               </button>
             </li>

@@ -11,6 +11,7 @@ import Icone, { type NomeIcone } from './components/Icone'
 import Login from './pages/Login'
 import CompletarPerfil from './pages/CompletarPerfil'
 import Inicio, { type LivroAtivo, type Destino } from './pages/Inicio'
+import EntreCiclos from './pages/EntreCiclos'
 import RegistrarLeitura from './pages/RegistrarLeitura'
 import EstadoConexao from './components/EstadoConexao'
 import GuiaBoasVindas from './components/GuiaBoasVindas'
@@ -113,6 +114,7 @@ function Aplicativo() {
   // Perfil > Memória > Livro volta para Memória, e não para a última tela
   // que por acaso tenha sido aberta antes.
   const [pilha, setPilha] = useState<Aba[]>([])
+  const [anoRetro, setAnoRetro] = useState<number | undefined>(undefined) // ano escolhido em Seu ano; vazio = o da temporada
   const [metricasInicial, setMetricasInicial] = useState<'voce' | 'grupo'>('voce')
   const [pendenteInicial, setPendenteInicial] = useState<string | null>(null)
   useEffect(() => { if (aba !== 'registrar') setPendenteInicial(null) }, [aba])
@@ -238,13 +240,16 @@ function Aplicativo() {
   }, [aba])
 
   async function carregarLivroAtivo() {
-    const { data, error } = await supabase
+    const buscar = (status: 'ativo' | 'concluido') => supabase
       .from('livros')
-      .select('id, titulo, autor, capa_url, paginas_totais, ciclo_inicio, ciclo_fim, encontro_em, encontro_local')
-      .eq('status', 'ativo')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
+      .select('id, titulo, autor, capa_url, paginas_totais, ciclo_inicio, ciclo_fim, encontro_em, encontro_local, status')
+      .eq('status', status)
+    let { data, error } = await buscar('ativo').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    // pausa entre dois ciclos: o app segue aberto com o último livro concluído
+    if (!data && !error) {
+      ({ data, error } = await buscar('concluido').order('ciclo_fim', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false }).limit(1).maybeSingle())
+    }
     if (error) {
       // falha de rede: mantém o último livro conhecido
       setLivro(lerCache<LivroAtivo>(CACHE_LIVRO) ?? null)
@@ -348,6 +353,7 @@ function Aplicativo() {
       setAba('notas')
       return
     }
+    if (destino === 'retrospectiva') setAnoRetro(undefined)
     setNotasInicial(null)
     setLivroCompartilhar(null)
     if (destino === 'encontro' || destino === 'indicacoes' || destino === 'metas') setLivroEncontro(null)
@@ -385,6 +391,7 @@ function Aplicativo() {
     { aba: 'compartilhar', rotulo: 'Compartilhar', icone: 'compartilhar' }
   ]
 
+  const pausa = livro.status === 'concluido' // entre um ciclo e outro
   const contagem = perfil.mostrar_contagem ?? contagemPadrao
   const ROTULO_ABA: Partial<Record<Aba, string>> = { inicio: 'Início', perfil: 'Perfil', admin: 'Painel do admin', livro: 'Livro', panorama: 'Panorama', notas: 'Anotações', foco: 'Foco', compartilhar: 'Compartilhar', registrar: 'Registrar', memoria: 'Memória do clube' }
   const rotuloVoltar = ROTULO_ABA[pilha[pilha.length - 1] as Aba] ?? 'Voltar'
@@ -421,7 +428,12 @@ function Aplicativo() {
       )}
       <Suspense fallback={<TelaCarregando />}>
       <div key={aba} className="animate-tela">
-        {aba === 'inicio' && <Inicio key={versao} perfil={perfil} livro={livro} onIr={ir} onPerfilAtualizado={setPerfil} onContinuarPendente={(id) => { setPendenteInicial(id); setAba('registrar') }} />}
+        {aba === 'inicio' && pausa && (
+          <EntreCiclos key={versao} perfil={perfil} livro={livro} onIr={ir} onConferir={carregarLivroAtivo}
+            onAbrirLivro={(id) => { setLivroDetalhe(id); abrir('livro') }}
+            onContinuarPendente={(id) => { setPendenteInicial(id); setAba('registrar') }} />
+        )}
+        {aba === 'inicio' && !pausa && <Inicio key={versao} perfil={perfil} livro={livro} onIr={ir} onPerfilAtualizado={setPerfil} onContinuarPendente={(id) => { setPendenteInicial(id); setAba('registrar') }} />}
         {aba === 'foco' && <Pomodoro perfil={perfil} livro={livro} onFocoAtivo={setFocoAtivo} />}
         {aba === 'registrar' && (
           <RegistrarLeitura
@@ -448,8 +460,8 @@ function Aplicativo() {
         {aba === 'encontro' && (
           <Encontro perfil={perfil} livro={livroEncontro ?? livro} onVoltar={voltar} rotuloVoltar={rotuloVoltar} />
         )}
-        {aba === 'ano' && <Ano perfil={perfil} onVoltar={voltar} onRetrospectiva={() => abrir('retrospectiva')} />}
-        {aba === 'retrospectiva' && <Retrospectiva perfil={perfil} onFechar={voltar} />}
+        {aba === 'ano' && <Ano perfil={perfil} onVoltar={voltar} onRetrospectiva={(a) => { setAnoRetro(a); abrir('retrospectiva') }} />}
+        {aba === 'retrospectiva' && <Retrospectiva perfil={perfil} anoEscolhido={anoRetro} onFechar={voltar} />}
         {aba === 'memoria' && (
           <Memoria
             onVoltar={voltar}
@@ -509,7 +521,7 @@ function Aplicativo() {
         {aba === 'admin' && perfil.role === 'admin' && (
           <AdminPainel
             adminId={perfil.id}
-            livro={livro}
+            livro={pausa ? null : livro}
             onVoltar={voltar}
             onLivroMudou={() => { carregarLivroAtivo(); setPilha([]); setAba('inicio') }}
             onAbrirEncontro={() => { setLivroEncontro(null); abrir('encontro') }}

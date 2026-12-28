@@ -1,7 +1,7 @@
 // Retrospectiva do ano. Rodar com: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { anoDaRetrospectiva, leitoresPorLivro, resumirAno, type LivroClube } from '../src/lib/retrospectiva.ts'
+import { anosComLeitura, anoDaRetrospectiva, leitoresPorLivro, resumirAno, type LivroClube } from '../src/lib/retrospectiva.ts'
 
 const livro = (id: string, titulo: string, autor: string, paginas_totais: number, mes: string): LivroClube =>
   ({ id, titulo, autor, capa_url: null, paginas_totais, ciclo_inicio: `2026-${mes}-01`, ciclo_fim: `2026-${mes}-28`, created_at: '2026-11-01T12:00:00' })
@@ -57,10 +57,11 @@ test('membro sem leitura fica com a retrospectiva vazia', () => {
 
 test('lendo agora: só o livro do ciclo atual, começado e não terminado', () => {
   const comAtual = [...LIVROS, { ...livro('atu', 'Livro Atual', 'Autor', 200, '12'), status: 'ativo' }]
-  const lendo = (paginas: number) => resumirAno(2026, [reg('per', 70, '2026-09-10'), ...(paginas ? [reg('atu', paginas, '2026-12-10')] : [])], comAtual, new Set(), 2).lendoAgora
+  const lendo = (paginas: number, hoje = new Date(2026, 11, 28)) => resumirAno(2026, [reg('per', 70, '2026-09-10'), ...(paginas ? [reg('atu', paginas, '2026-12-10')] : [])], comAtual, new Set(), 2, hoje).lendoAgora
   assert.equal(lendo(50)?.pct, 25)
   assert.equal(lendo(200), null)
   assert.equal(lendo(0), null)
+  assert.equal(lendo(50, new Date(2027, 0, 5)), null) // em janeiro o andamento de dezembro já não vale
 })
 
 test('leitores de cada livro contam pessoas, não registros', () => {
@@ -72,4 +73,9 @@ test('a retrospectiva aparece em dezembro e janeiro', () => {
   assert.equal(anoDaRetrospectiva(new Date(2026, 11, 28)), 2026)
   assert.equal(anoDaRetrospectiva(new Date(2027, 0, 31)), 2026)
   assert.equal(anoDaRetrospectiva(new Date(2027, 1, 1)), null)
+})
+
+test('anos para escolher: o atual entra sempre, do mais novo ao mais antigo', () => {
+  assert.deepEqual(anosComLeitura(['2026-07-10T20:00:00', '2026-09-01'], new Date(2027, 0, 2)), [2027, 2026])
+  assert.deepEqual(anosComLeitura([], new Date(2026, 11, 28)), [2026])
 })

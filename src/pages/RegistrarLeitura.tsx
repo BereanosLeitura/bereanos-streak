@@ -40,7 +40,8 @@ export default function RegistrarLeitura({ perfil, livro, pendenteInicial, onReg
 
   const opcoes: LivroAtivo[] = [livro, ...pendentes.filter((p) => p.id !== livro.id)]
   const atual = opcoes.find((l) => l.id === escolhido) ?? livro
-  const ehPendente = atual.id !== livro.id
+  const pausa = livro.status === 'concluido' // entre um ciclo e outro: a base é o último livro
+  const ehPendente = atual.id !== livro.id || (pausa && pendentes.some((p) => p.id === livro.id))
 
   async function marcar(status: 'terminou' | 'deixou') {
     const alvo = atual
@@ -68,7 +69,7 @@ export default function RegistrarLeitura({ perfil, livro, pendenteInicial, onReg
             <button key={l.id} type="button" role="radio" aria-checked={ativo} onClick={() => setEscolhido(l.id)}
               className={`shrink-0 max-w-[15rem] rounded-xl border px-3 py-2 text-left transition-colors ${ativo ? 'border-dourado bg-dourado/10' : 'border-marinho/15 dark:border-bege/15'}`}>
               <span className={`block text-[11px] font-semibold ${ativo ? 'text-dourado-escuro dark:text-dourado' : 'text-texto/65 dark:text-bege/55'}`}>
-                {i === 0 ? 'Leitura atual' : `Pendente, ${p?.pct ?? 0}%`}
+                {i === 0 ? (pausa ? 'Último livro' : 'Leitura atual') : `Pendente, ${p?.pct ?? 0}%`}
               </span>
               <span className="block text-sm text-marinho dark:text-bege truncate">{l.titulo}</span>
             </button>

@@ -15,6 +15,7 @@ import PersonalizarInicio, { gravarLayout, layoutSalvo, type IdBlocoInicio, type
 import { buscarConclusoes, buscarPendentes, type LivroPendente, type StatusLeitura } from '../lib/pendentes'
 import { useAviso } from '../components/Toast'
 import Logo from '../components/Logo'
+import LeiturasPendentes from '../components/LeiturasPendentes'
 import InstalarApp from '../components/InstalarApp'
 import SobreLivro from '../components/SobreLivro'
 import { ICONE_CONQUISTA } from '../lib/conquistas'
@@ -770,29 +771,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
             onClick={() => onIr('aplicar')} />
         )}
 
-        {pendentes.length > 0 && onContinuarPendente && (
-          <section className="cartao p-4" aria-label="Leituras pendentes">
-            <p className="text-sm font-semibold text-dourado-escuro dark:text-dourado">{pendentes.length === 1 ? 'Leitura pendente' : 'Leituras pendentes'}</p>
-            <p className="text-xs text-texto/65 dark:text-bege/55">De ciclos já encerrados. Continue no seu ritmo, sem pressa.</p>
-            <ul className="mt-3 space-y-3">
-              {pendentes.map((p) => (
-                <li key={p.id} className="flex items-center gap-3">
-                  {p.capa_url
-                    ? <img src={p.capa_url} alt="" className="w-9 h-[52px] object-cover rounded shadow-sm shrink-0" />
-                    : <span className="w-9 h-[52px] rounded border border-dourado/40 flex items-center justify-center text-dourado shrink-0"><Icone nome="livro" className="w-4 h-4" /></span>}
-                  <div className="flex-1 min-w-0">
-                    <p className="font-serif text-[16px] leading-snug text-marinho dark:text-bege truncate">{p.titulo}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <BarraBrilho pct={p.pct} altura="h-1.5" className="flex-1" faiscas={false} rotulo={`${p.paginasLidas} de ${p.paginas_totais} páginas`} />
-                      <span className="text-xs tabular text-texto/65 dark:text-bege/55">{p.pct}%</span>
-                    </div>
-                  </div>
-                  <button onClick={() => onContinuarPendente(p.id)} className="chip shrink-0">Continuar</button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {onContinuarPendente && <LeiturasPendentes pendentes={pendentes} onContinuar={onContinuarPendente} />}
 
         {verAniversario && !perfil.data_nascimento && (
           <section className="cartao px-4 py-3 flex items-center gap-3">
@@ -959,15 +938,15 @@ const MARCOS = [3, 7, 14, 21, 30, 40, 50, 75, 100]
 
 function Marco({ icone, titulo, texto, acao, onClick }: { icone: NomeIcone; titulo: string; texto: string; acao: string; onClick: () => void }) {
   return (
-    <section className="cartao p-4 flex items-center gap-3 border-dourado/50 bg-dourado/[0.06] animate-subir-suave">
+    <section className="cartao p-4 flex items-start gap-3.5 border-dourado/50 bg-dourado/[0.06] animate-subir-suave">
       <span className="w-10 h-10 rounded-full bg-dourado text-marinho flex items-center justify-center shrink-0">
         <Icone nome={icone} className="w-5 h-5" />
       </span>
       <div className="flex-1 min-w-0">
-        <p className="font-semibold text-marinho dark:text-bege">{titulo}</p>
-        <p className="text-xs text-texto/70 dark:text-bege/60">{texto}</p>
+        <p className="font-serif text-[19px] leading-snug text-marinho dark:text-bege">{titulo}</p>
+        <p className="text-sm leading-snug text-texto/70 dark:text-bege/65 mt-0.5">{texto}</p>
+        <button onClick={onClick} className="mt-3 rounded-xl bg-marinho dark:bg-dourado text-bege dark:text-noite px-4 py-2 text-sm font-semibold active:scale-[0.985] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dourado">{acao}</button>
       </div>
-      <button onClick={onClick} className="rounded-lg bg-marinho dark:bg-dourado text-bege dark:text-noite px-3 py-2 text-sm font-semibold shrink-0">{acao}</button>
     </section>
   )
 }
@@ -1016,7 +995,7 @@ function AnelMeta({ pct, paginas }: { pct: number; paginas: number }) {
   )
 }
 
-function CartaoEncontro({ em, local, perguntas, onPerguntas, onAbrir }: { em: string; local: string | null; perguntas: number; onPerguntas: () => void; onAbrir: () => void }) {
+export function CartaoEncontro({ em, local, perguntas, onPerguntas, onAbrir }: { em: string; local: string | null; perguntas: number; onPerguntas: () => void; onAbrir: () => void }) {
   const data = new Date(em)
   const hoje = new Date()
   hoje.setHours(0, 0, 0, 0)
@@ -1098,7 +1077,7 @@ function MapaAtividade({ porDia }: { porDia: Map<string, number> }) {
   )
 }
 
-function saudacao(): string {
+export function saudacao(): string {
   const hora = new Date().getHours()
   if (hora < 5) return 'Boa noite'
   if (hora < 12) return 'Bom dia'

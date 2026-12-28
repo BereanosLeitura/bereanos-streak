@@ -67,7 +67,8 @@ export function resumirAno(
   registros: RegistroAno[], // todos os da pessoa, de qualquer ano
   livrosClube: LivroClube[],
   marcados: Set<string>, // livros marcados como terminados
-  ritmo: number
+  ritmo: number,
+  hoje: Date = new Date()
 ): ResumoAno {
   const porMes = Array(12).fill(0) as number[]
   const mesLivro = Array.from({ length: 12 }, () => new Map<string, number>())
@@ -115,7 +116,8 @@ export function resumirAno(
     livros,
     terminados: livros.filter((l) => l.terminou).length,
     livroDoAno: comPaginas.length ? comPaginas.reduce((a, b) => (b.paginas > a.paginas ? b : a)) : null,
-    lendoAgora: livros.find((l) => !l.terminou && livrosClube.some((c) => c.id === l.id && c.status === 'ativo')) ?? null,
+    // num ano que já passou, o andamento guardado é o de dezembro, não o de agora
+    lendoAgora: ano !== hoje.getFullYear() ? null : livros.find((l) => !l.terminou && livrosClube.some((c) => c.id === l.id && c.status === 'ativo')) ?? null,
     autores: [...autores].map(([nome, paginas]) => ({ nome, paginas })).sort((a, b) => b.paginas - a.paginas)
   }
 }
@@ -125,4 +127,9 @@ export function leitoresPorLivro(registros: { membro_id: string; livro_id: strin
   const porLivro = new Map<string, Set<string>>()
   for (const r of registros) porLivro.set(r.livro_id, (porLivro.get(r.livro_id) ?? new Set()).add(r.membro_id))
   return Object.fromEntries([...porLivro].map(([id, s]) => [id, s.size]))
+}
+
+/** Anos com leitura, do mais novo para o mais antigo. O ano atual entra sempre. */
+export function anosComLeitura(datas: string[], hoje: Date = new Date()): number[] {
+  return [...new Set([hoje.getFullYear(), ...datas.map(anoDe)])].filter((a) => a <= hoje.getFullYear()).sort((a, b) => b - a)
 }

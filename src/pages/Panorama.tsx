@@ -131,7 +131,7 @@ export default function Panorama({ livro, onVoltar, onCompartilhar, onMural, onM
                 <span className="block text-[15px] font-semibold text-marinho dark:text-bege">Métricas do grupo</span>
                 <span className="block text-xs text-texto/65 dark:text-bege/55">semanas, dias de leitura, presença e livros do clube</span>
               </span>
-              <Icone nome="seta-direita" className="w-4 h-4 text-texto/30 dark:text-bege/30" />
+              <Icone nome="abrir" className="w-4 h-4 -rotate-90 text-texto/60 dark:text-bege/55" />
             </button>
 
             <button onClick={onCompartilhar} className="botao-primario w-full mt-6 flex items-center justify-center gap-2">

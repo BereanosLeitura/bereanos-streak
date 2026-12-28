@@ -171,7 +171,8 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
           <FotoDePerfil perfil={perfil} onMudou={(url) => onPerfilAtualizado({ ...perfil, avatar_url: url })} />
           <div className="min-w-0">
             <h1 className="font-serif text-[28px] leading-tight text-marinho dark:text-bege truncate">{perfil.nome_exibicao}</h1>
-            <p className="legenda truncate">{perfil.nome_completo}{perfil.role === 'admin' ? ', admin' : ''}</p>
+            {perfil.nome_completo.trim() !== perfil.nome_exibicao.trim() && <p className="legenda truncate">{perfil.nome_completo}</p>}
+            {perfil.role === 'admin' && <span className="selo mt-1.5">Admin do clube</span>}
           </div>
         </div>
 
@@ -325,7 +326,7 @@ export default function Perfil({ perfil, tema, onMudarTema, onPerfilAtualizado, 
                     <BarraBrilho pct={p} altura="h-1" className="mt-2" faiscas={false} />
                   </div>
                   <span className="text-sm tabular text-texto/70 dark:text-bege/60 w-11 text-right">{p >= 100 ? <Icone nome="check" className="w-5 h-5 inline text-dourado" /> : `${p}%`}</span>
-                  <Icone nome="seta-direita" className="w-4 h-4 text-texto/30 dark:text-bege/30 shrink-0" />
+                  <Icone nome="abrir" className="w-4 h-4 -rotate-90 text-texto/60 dark:text-bege/55 shrink-0" />
                   </button>
                 </li>
               )
@@ -523,7 +524,7 @@ function CabecalhoRecolhivel({ titulo, detalhe, aberto, onAlternar, semMargem = 
       <span className="flex items-center gap-2 shrink-0">
         {detalhe && <span className="legenda">{detalhe}</span>}
         <span className="text-xs font-semibold text-dourado-escuro dark:text-dourado">{aberto ? 'Recolher' : 'Mostrar'}</span>
-        <Icone nome="seta-direita" className={`w-4 h-4 text-dourado-escuro dark:text-dourado transition-transform ${aberto ? '-rotate-90' : 'rotate-90'}`} />
+        <Icone nome="abrir" className={`w-4 h-4 text-dourado-escuro dark:text-dourado transition-transform ${aberto ? 'rotate-180' : ''}`} />
       </span>
     </button>
   )
@@ -576,7 +577,7 @@ function ItemMenu({ icone, rotulo, detalhe, onClick }: { icone: NomeIcone; rotul
         <span className="block text-[15px] font-semibold text-marinho dark:text-bege">{rotulo}</span>
         {detalhe && <span className="block text-xs text-texto/65 dark:text-bege/55">{detalhe}</span>}
       </span>
-      <Icone nome="seta-direita" className="w-4 h-4 text-texto/30 dark:text-bege/30" />
+      <Icone nome="abrir" className="w-4 h-4 -rotate-90 text-texto/60 dark:text-bege/55" />
     </button>
   )
 }

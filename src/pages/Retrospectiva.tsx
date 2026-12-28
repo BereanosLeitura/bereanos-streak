@@ -34,8 +34,8 @@ const Entra = ({ atraso = 0, className = '', children }: { atraso?: number; clas
   <div className={`animate-subir-suave ${className}`} style={{ animationDelay: `${atraso}ms` }}>{children}</div>
 )
 
-export default function Retrospectiva({ perfil, onFechar }: { perfil: Perfil; onFechar: () => void }) {
-  const ano = anoDaRetrospectiva() ?? new Date().getFullYear()
+export default function Retrospectiva({ perfil, anoEscolhido, onFechar }: { perfil: Perfil; anoEscolhido?: number; onFechar: () => void }) {
+  const ano = anoEscolhido ?? anoDaRetrospectiva() ?? new Date().getFullYear()
   const [resumo, setResumo] = useState<ResumoAno | null>(() => resumoGuardado(perfil, ano))
   const [extras, setExtras] = useState<Extras | null>(null)
   const [erro, setErro] = useState(false)

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { juntarNomes } from '../../lib/regras'
 import { useAviso } from '../Toast'
 import Icone from '../Icone'
+import Confirmar from './Confirmar'
 
 // Livros de ciclos já encerrados que o membro leu antes de entrar no app.
 // Marcar lança as páginas no período do ciclo e a marcação de "terminou",
@@ -14,6 +16,7 @@ export default function LeiturasAnteriores({ membroId, nome }: { membroId: strin
   const [lidos, setLidos] = useState<Set<string>>(new Set())
   const [peloApp, setPeloApp] = useState<Set<string>>(new Set())
   const [ocupado, setOcupado] = useState<string | null>(null) // id do livro, ou 'todos'
+  const [confirmando, setConfirmando] = useState(false)
   const avisar = useAviso()
 
   async function carregar() {
@@ -60,6 +63,7 @@ export default function LeiturasAnteriores({ membroId, nome }: { membroId: strin
       feitos++
     }
     setOcupado(null)
+    setConfirmando(false)
     if (feitos) avisar(`${nome}: ${feitos === 1 ? '1 livro marcado' : `${feitos} livros marcados`} como lidos`)
     carregar()
   }
@@ -97,11 +101,19 @@ export default function LeiturasAnteriores({ membroId, nome }: { membroId: strin
           )
         })}
       </ul>
-      {faltam > 1 && (
-        <button onClick={marcarTodos} disabled={!!ocupado} className="botao-texto mt-2 disabled:opacity-50">
-          {ocupado === 'todos' ? 'Marcando…' : `Marcar todos (${faltam})`}
+      {faltam > 1 && (confirmando ? (
+        <div className="mt-2">
+          <Confirmar
+            acao={`Marcar ${faltam}`} ocupado={ocupado === 'todos'}
+            texto={`${nome} vai aparecer como quem leu: ${juntarNomes(livros.filter((l) => !lidos.has(l.id)).map((l) => l.titulo))}. As páginas entram no histórico.`}
+            onCancelar={() => setConfirmando(false)} onConfirmar={marcarTodos}
+          />
+        </div>
+      ) : (
+        <button onClick={() => setConfirmando(true)} disabled={!!ocupado} className="botao-texto mt-2 disabled:opacity-50">
+          Marcar todos ({faltam})
         </button>
-      )}
+      ))}
     </div>
   )
 }

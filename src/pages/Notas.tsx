@@ -564,7 +564,7 @@ export default function Notas({ perfil, livro, inicial, onCompartilhar }: Props)
               </span>
               <span className="flex items-center gap-1 text-xs font-semibold text-dourado-escuro dark:text-dourado shrink-0">
                 {verResumo ? 'Fechar' : mapa.length >= 2 ? 'Ver mapa' : 'Detalhes'}
-                <Icone nome="seta-direita" className={`w-3.5 h-3.5 transition-transform ${verResumo ? '-rotate-90' : 'rotate-90'}`} />
+                <Icone nome="abrir" className={`w-3.5 h-3.5 transition-transform ${verResumo ? 'rotate-180' : ''}`} />
               </span>
             </button>
             {verResumo && (

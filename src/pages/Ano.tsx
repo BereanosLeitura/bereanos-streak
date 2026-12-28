@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatarTempo, tempoManual } from '../lib/tempo'
-import { supabase, type Perfil } from '../lib/supabase'
+import { buscarTodas, supabase, type Perfil } from '../lib/supabase'
 import { useAviso } from '../components/Toast'
 import Icone from '../components/Icone'
 import { chaveDia, contar, maiorSequencia, paginasEquivalentes } from '../lib/estatisticas'
 import { useContagem } from '../lib/preferencias'
-import { anoDaRetrospectiva } from '../lib/retrospectiva'
+import { anoDaRetrospectiva, anosComLeitura } from '../lib/retrospectiva'
 import { buscarConclusoes } from '../lib/pendentes'
 import { canvasParaArquivo, carregarImagem, desenharEstante, desenharLeitura, VERSOES_ESTANTE, type Formato, type LivroEstante } from '../lib/cartoes'
 
@@ -18,8 +18,9 @@ interface LivroClube { id: string; titulo: string; autor: string | null; capa_ur
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
-export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Perfil; onVoltar: () => void; onRetrospectiva: () => void }) {
-  const ano = new Date().getFullYear()
+export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Perfil; onVoltar: () => void; onRetrospectiva: (ano: number) => void }) {
+  const anoAtual = new Date().getFullYear()
+  const [escolhido, setEscolhido] = useState<number | null>(null)
   const [regs, setRegs] = useState<Reg[] | null>(null)
   const [notas, setNotas] = useState<Nota[]>([])
   const [minutos, setMinutos] = useState(0)
@@ -40,25 +41,51 @@ export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Per
   const avisar = useAviso()
   const ritmo = perfil.ritmo_leitura_min_por_pagina || 2
 
+  // Anos em que a pessoa leu. Em janeiro, antes da primeira leitura do ano,
+  // a tela abre no ano anterior em vez de aparecer vazia.
+  const anos = useMemo(() => anosComLeitura([
+    ...(regs ?? []).map((r) => r.registrado_em),
+    ...livrosClube.filter((l) => marcados.has(l.id) && !(regs ?? []).some((r) => r.livro_id === l.id)).map((l) => l.ciclo_fim ?? l.ciclo_inicio ?? l.created_at)
+  ]), [regs, livrosClube, marcados])
+  const leuNesteAno = (regs ?? []).some((r) => new Date(r.registrado_em).getFullYear() === anoAtual)
+  const ano = escolhido ?? (regs && !leuNesteAno && anos.length > 1 ? anos[1] : anoAtual)
+
   useEffect(() => {
+    let vivo = true
     ;(async () => {
-      const ini = new Date(ano, 0, 1).toISOString()
-      const [r, n, s, lv] = await Promise.all([
-        supabase.from('registros_leitura').select('livro_id, paginas_lidas, minutos_lidos, registrado_em, livros(titulo, autor, capa_url, paginas_totais)').eq('membro_id', perfil.id).order('registrado_em'),
-        supabase.from('anotacoes').select('tipo, texto, favorita, created_at').eq('membro_id', perfil.id).gte('created_at', ini),
-        supabase.from('sessoes_pomodoro').select('duracao_minutos').eq('membro_id', perfil.id).eq('status', 'concluida').gte('inicio', ini),
-        supabase.from('livros').select('id, titulo, autor, capa_url, paginas_totais, ciclo_inicio, ciclo_fim, created_at')
+      const [r, lv, conc] = await Promise.all([
+        buscarTodas<Reg>(() => supabase.from('registros_leitura').select('livro_id, paginas_lidas, minutos_lidos, registrado_em, livros(titulo, autor, capa_url, paginas_totais)').eq('membro_id', perfil.id).order('registrado_em').order('id')),
+        supabase.from('livros').select('id, titulo, autor, capa_url, paginas_totais, ciclo_inicio, ciclo_fim, created_at'),
+        buscarConclusoes({ membroId: perfil.id })
       ])
+      if (!vivo) return
       setLivrosClube((lv.data ?? []) as LivroClube[])
-      const manual = await tempoManual(perfil.id, { desde: ini })
-      const conc = await buscarConclusoes({ membroId: perfil.id })
       setMarcados(new Set([...conc.entries()].filter(([, st]) => st === 'terminou').map(([k]) => k.split(':')[0])))
-      setRegs((r.data ?? []) as unknown as Reg[])
+      setRegs(r.data)
+    })()
+    return () => { vivo = false }
+  }, [perfil.id])
+
+  // o que depende do ano escolhido
+  const pronto = regs !== null
+  useEffect(() => {
+    if (!pronto) return
+    let vivo = true
+    ;(async () => {
+      const de = new Date(ano, 0, 1).toISOString()
+      const antesDe = new Date(ano + 1, 0, 1).toISOString()
+      const [n, s, manual] = await Promise.all([
+        supabase.from('anotacoes').select('tipo, texto, favorita, created_at').eq('membro_id', perfil.id).gte('created_at', de).lt('created_at', antesDe),
+        supabase.from('sessoes_pomodoro').select('duracao_minutos').eq('membro_id', perfil.id).eq('status', 'concluida').gte('inicio', de).lt('inicio', antesDe),
+        tempoManual(perfil.id, { desde: de, antesDe })
+      ])
+      if (!vivo) return
       setNotas((n.data ?? []) as Nota[])
       setMinutos((s.data ?? []).reduce((a, x) => a + (x.duracao_minutos ?? 0), 0) + manual)
       setSessoes((s.data ?? []).length)
     })()
-  }, [perfil.id])
+    return () => { vivo = false }
+  }, [perfil.id, ano, pronto])
 
   const d = useMemo(() => {
     if (!regs) return null
@@ -74,7 +101,7 @@ export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Per
     // livros: lidos no ano e terminados (somando todo o histórico do livro)
     const porLivro = new Map<string, { id: string; titulo: string; autor: string | null; capa: string | null; total: number; noAno: number; tudo: number; soMarcado?: boolean }>()
     for (const r of regs) {
-      if (!r.livros) continue
+      if (!r.livros || new Date(r.registrado_em).getFullYear() > ano) continue
       const l = porLivro.get(r.livro_id) ?? { id: r.livro_id, titulo: r.livros.titulo, autor: r.livros.autor, capa: r.livros.capa_url, total: r.livros.paginas_totais, noAno: 0, tudo: 0 }
       const p = paginasEquivalentes(r, ritmo)
       l.tudo += p
@@ -112,7 +139,7 @@ export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Per
       inicio: datas[0] ?? null,
       fim: datas[datas.length - 1] ?? null
     }
-  }, [regs, notas, ritmo, marcados, livrosClube])
+  }, [regs, notas, ritmo, marcados, livrosClube, ano])
 
   // imagem para compartilhar (modelo Retrospectiva com o ano no lugar do livro)
   useEffect(() => {
@@ -194,7 +221,7 @@ export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Per
   }
 
   const maxMes = Math.max(1, ...(d?.porMes ?? [0]))
-  const mesAtual = new Date().getMonth()
+  const mesAtual = ano === anoAtual ? new Date().getMonth() : 11
 
   return (
     <div className="min-h-screen px-5 pt-6 pb-28">
@@ -204,7 +231,15 @@ export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Per
         </button>
         <p className="text-sm font-semibold text-dourado-escuro dark:text-dourado mt-4">Retrospectiva</p>
         <h1 className="font-serif text-[34px] leading-tight text-marinho dark:text-bege">Seu ano de leitura, {ano}</h1>
-        {anoDaRetrospectiva() !== null && <button onClick={onRetrospectiva} className="botao-secundario mt-4">Ver a Retrospectiva {anoDaRetrospectiva()} em telas</button>}
+        {anos.length > 1 && (
+          <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="Escolher o ano">
+            {anos.map((a) => <button key={a} onClick={() => setEscolhido(a)} aria-pressed={a === ano} className={`chip tabular ${a === ano ? 'chip-ativo' : ''}`}>{a}</button>)}
+          </div>
+        )}
+        {/* ano encerrado: sempre; ano atual: só em dezembro, quando a retrospectiva sai */}
+        {d && d.livros.length > 0 && (ano < anoAtual || anoDaRetrospectiva() === ano) && (
+          <button onClick={() => onRetrospectiva(ano)} className="botao-secundario mt-4">Ver a Retrospectiva {ano} em telas</button>
+        )}
 
         {!d && <div className="space-y-4 mt-6"><div className="esqueleto h-40" /><div className="esqueleto h-32" /></div>}
         {d && d.paginas === 0 && <p className="cartao p-5 mt-6 legenda">Ainda não há leitura registrada em {ano}. A retrospectiva aparece com os primeiros registros.</p>}
@@ -233,7 +268,7 @@ export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Per
                     {p > 0 && <span className="text-[9px] tabular text-texto/65 dark:text-bege/55">{p}</span>}
                     <div className={`w-full rounded-[4px] ${p ? (i === d.melhorMes ? 'bg-dourado' : 'bg-dourado/55') : 'bg-marinho/[0.06] dark:bg-bege/[0.07]'}`}
                       style={{ height: p ? `${Math.max(6, (p / maxMes) * 100)}%` : '4px', opacity: i > mesAtual ? 0.4 : 1 }} />
-                    <span className={`text-[10px] ${i === mesAtual ? 'font-bold text-marinho dark:text-bege' : 'text-texto/65 dark:text-bege/55'}`}>{MESES[i]}</span>
+                    <span className={`text-[10px] ${i === mesAtual && ano === anoAtual ? 'font-bold text-marinho dark:text-bege' : 'text-texto/65 dark:text-bege/55'}`}>{MESES[i]}</span>
                   </div>
                 ))}
               </div>
