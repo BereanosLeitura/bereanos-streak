@@ -3,12 +3,13 @@
 // oficial (preta ou branca), com a proporção preservada: nunca é redesenhada,
 // recolorida ou esticada.
 
+import { ILUSTRADOS_LEITURA, ILUSTRADOS_TEXTO, desenharLeituraIlustrada, desenharTextoIlustrado, type IlustradoLeitura, type IlustradoTexto } from './cartoesIlustrados'
 import { entreAspas, equilibrarLinhas, formatarTempo } from './regras'
 
 export type Formato = 'story' | 'post' | 'quadrado'
 export type TipoTexto = 'trecho' | 'reflexao' | 'pergunta' | 'aplicacao'
-export type ModeloTexto = 'pergaminho' | 'marinho' | 'caderno' | 'noturno' | 'debate' | 'polaroid' | 'foto' | 'foto-faixa' | 'foto-dividida' | 'foto-moldura' | 'foto-destaque' | 'minimal' | 'capa-livro' | 'editorial' | 'marca-texto' | 'post-it' | 'pagina-livro' | 'versiculo' | 'manuscrito'
-export type ModeloLeitura = 'lendo' | 'progresso' | 'anel' | 'semana' | 'constancia' | 'terminei' | 'foto-leitura' | 'retrospectiva' | 'grupo' | 'capa-destaque' | 'jornada' | 'bilhete' | 'numeros' | 'revista' | 'marcador' | 'comecei' | 'convite' | 'hoje'
+export type ModeloTexto = 'pergaminho' | 'marinho' | 'caderno' | 'noturno' | 'debate' | 'polaroid' | 'foto' | 'foto-faixa' | 'foto-dividida' | 'foto-moldura' | 'foto-destaque' | 'minimal' | 'capa-livro' | 'editorial' | 'marca-texto' | 'post-it' | 'pagina-livro' | 'versiculo' | 'manuscrito' | IlustradoTexto
+export type ModeloLeitura = 'lendo' | 'progresso' | 'anel' | 'semana' | 'constancia' | 'terminei' | 'foto-leitura' | 'retrospectiva' | 'grupo' | 'capa-destaque' | 'jornada' | 'bilhete' | 'numeros' | 'revista' | 'marcador' | 'comecei' | 'convite' | 'hoje' | IlustradoLeitura
 
 export const FORMATOS: Record<Formato, { w: number; h: number; rotulo: string; dica: string }> = {
   story: { w: 1080, h: 1920, rotulo: 'Story', dica: 'Instagram e WhatsApp Status' },
@@ -18,6 +19,12 @@ export const FORMATOS: Record<Formato, { w: number; h: number; rotulo: string; d
 
 export const MODELOS_TEXTO: { id: ModeloTexto; nome: string; cores: [string, string] }[] = [
   { id: 'pergaminho', nome: 'Pergaminho', cores: ['#F6F1E3', '#B8912F'] },
+  { id: 'iluminura', nome: 'Iluminura', cores: ['#F4E9CE', '#1F3A70'] },
+  { id: 'vitral', nome: 'Vitral', cores: ['#1F4B8F', '#E3B94F'] },
+  { id: 'ceu', nome: 'Céu estrelado', cores: ['#16244A', '#E6C873'] },
+  { id: 'cartaz', nome: 'Cartaz', cores: ['#F3EAD3', '#A8322B'] },
+  { id: 'carta', nome: 'Carta com lacre', cores: ['#4A3222', '#FBF5E4'] },
+  { id: 'azulejo', nome: 'Azulejo', cores: ['#1D4B9B', '#FBFBF6'] },
   { id: 'marinho', nome: 'Marinho', cores: ['#1B2A4A', '#B8912F'] },
   { id: 'caderno', nome: 'Caderno', cores: ['#1A1A1A', '#FFFCF4'] },
   { id: 'noturno', nome: 'Noturno', cores: ['#141414', '#B8912F'] },
@@ -40,6 +47,12 @@ export const MODELOS_TEXTO: { id: ModeloTexto; nome: string; cores: [string, str
 
 export const MODELOS_LEITURA: { id: ModeloLeitura; nome: string; cores: [string, string] }[] = [
   { id: 'lendo', nome: 'Estou lendo', cores: ['#1B2A4A', '#F6F1E3'] },
+  { id: 'livro3d', nome: 'Livro em 3D', cores: ['#1B2A4A', '#D9B85C'] },
+  { id: 'trilha', nome: 'Subida do monte', cores: ['#8C7FA6', '#F0A978'] },
+  { id: 'vela', nome: 'À luz da vela', cores: ['#141414', '#FFC65C'] },
+  { id: 'passaporte', nome: 'Passaporte', cores: ['#1B2A4A', '#F8F1DD'] },
+  { id: 'cinema', nome: 'Cartaz de cinema', cores: ['#0B0D14', '#E6C873'] },
+  { id: 'constelacao', nome: 'Constelação', cores: ['#1A2A56', '#E6C873'] },
   { id: 'progresso', nome: 'Progresso', cores: ['#F6F1E3', '#8A6D2B'] },
   { id: 'anel', nome: 'Anel', cores: ['#1B2A4A', '#B8912F'] },
   { id: 'semana', nome: 'Minha semana', cores: ['#FFFCF4', '#B8912F'] },
@@ -101,7 +114,19 @@ export const VERSOES: Record<ModeloTexto | ModeloLeitura, string[]> = {
   bilhete: ['Marinho', 'Bege', 'Cor do livro'],
   numeros: ['Preto', 'Marinho', 'Bege', 'Cor do livro'],
   revista: ['Bege', 'Marinho'],
-  marcador: ['Bege', 'Marinho']
+  marcador: ['Bege', 'Marinho'],
+  iluminura: ['Pergaminho', 'Marinho'],
+  vitral: ['Azul', 'Vinho', 'Verde'],
+  ceu: ['Noite', 'Amanhecer'],
+  cartaz: ['Bege', 'Marinho', 'Vinho'],
+  carta: ['Mesa', 'Marinho', 'Bege'],
+  azulejo: ['Azul', 'Dourado', 'Verde'],
+  livro3d: ['Marinho', 'Bege', 'Cor do livro'],
+  trilha: ['Amanhecer', 'Noite', 'Bege'],
+  vela: ['Preto', 'Marinho', 'Cor do livro'],
+  passaporte: ['Marinho', 'Vinho', 'Verde'],
+  cinema: ['Escuro', 'Sépia'],
+  constelacao: ['Noite', 'Preto', 'Cor do livro']
 }
 
 /** Como a foto entra no cartão: enquadramento, giro, filtro. */
@@ -121,7 +146,7 @@ export interface AjusteFoto {
 export const AJUSTE_PADRAO: AjusteFoto = { zoom: 1, dx: 0, dy: 0, rot: 0, espelhar: false, modo: 'preencher', fundo: 'desfocado', escurecer: 60, filtro: 'original' }
 
 /** Modelos que dependem da página inteira e não viram adesivo sem fundo. */
-export const SO_COM_FUNDO: ModeloLeitura[] = ['foto-leitura', 'retrospectiva', 'grupo', 'capa-destaque', 'jornada', 'bilhete', 'numeros', 'revista', 'marcador', 'comecei', 'convite', 'hoje']
+export const SO_COM_FUNDO: ModeloLeitura[] = ['foto-leitura', 'retrospectiva', 'grupo', 'capa-destaque', 'jornada', 'bilhete', 'numeros', 'revista', 'marcador', 'comecei', 'convite', 'hoje', ...ILUSTRADOS_LEITURA]
 
 export interface DadosTexto {
   fonteCartao?: FonteCartao
@@ -178,7 +203,7 @@ export interface DadosLeitura {
 }
 
 // ---------- cores e fontes ----------
-const C = {
+export const C = {
   marinho: '#1B2A4A',
   dourado: '#B8912F',
   douradoEscuro: '#8A6D2B',
@@ -201,7 +226,7 @@ export const FONTES_CARTAO: { id: FonteCartao; nome: string; css: string; google
   { id: 'sans', nome: 'Moderna', css: '"Source Sans 3", system-ui, sans-serif' },
   { id: 'manuscrita', nome: 'Manuscrita', css: 'Caveat, "Segoe Print", cursive', google: 'Caveat:wght@400;500;600;700' }
 ]
-let SERIFA = FONTES_CARTAO[0].css
+export let SERIFA = FONTES_CARTAO[0].css
 
 const estilosDeFonte = new Map<FonteCartao, Promise<void>>()
 /** Injeta (uma vez) o estilo da fonte e avisa quando ele chegou; sem internet, desiste em 4 s. */
@@ -238,9 +263,9 @@ export function usarFonte(id: FonteCartao = 'garamond'): Promise<unknown> {
   }
   return fontesCarregadas.get(f.id)!
 }
-const SANS = '"Source Sans 3", system-ui, sans-serif'
+export const SANS = '"Source Sans 3", system-ui, sans-serif'
 
-const ROTULO_TIPO: Record<TipoTexto, string> = {
+export const ROTULO_TIPO: Record<TipoTexto, string> = {
   trecho: 'Trecho',
   reflexao: 'Reflexão',
   pergunta: 'Pergunta para o encontro',
@@ -270,7 +295,7 @@ export function carregarImagem(src: string): Promise<HTMLImageElement> {
 }
 
 type NomeLogo = 'simbolo' | 'horizontal' | 'vertical' | 'texto'
-function logo(nome: NomeLogo, cor: 'preto' | 'branco') {
+export function logo(nome: NomeLogo, cor: 'preto' | 'branco') {
   return carregarImagem(`/logo/${nome}-${cor}.png`)
 }
 
@@ -305,7 +330,7 @@ export function arquivoParaImagem(arquivo: File): Promise<HTMLImageElement> {
 }
 
 // ---------- utilitários de desenho ----------
-function quebrar(ctx: CanvasRenderingContext2D, texto: string, larguraMax: number): string[] {
+export function quebrar(ctx: CanvasRenderingContext2D, texto: string, larguraMax: number): string[] {
   const linhas: string[] = []
   for (const paragrafo of texto.split(/\n+/)) {
     const inicio = linhas.length
@@ -331,7 +356,7 @@ function quebrar(ctx: CanvasRenderingContext2D, texto: string, larguraMax: numbe
 interface Ajuste { tam: number; linhas: string[]; alturaLinha: number; alturaTotal: number }
 
 /** Encontra o maior tamanho de fonte em que o texto cabe na caixa. */
-function ajustar(
+export function ajustar(
   ctx: CanvasRenderingContext2D,
   texto: string,
   larguraMax: number,
@@ -359,7 +384,7 @@ function ajustar(
   return { tam: minTam, linhas, alturaLinha, alturaTotal: linhas.length * alturaLinha }
 }
 
-function escrever(
+export function escrever(
   ctx: CanvasRenderingContext2D,
   linhas: string[],
   x: number,
@@ -380,7 +405,7 @@ function legivel(fonte: string): string {
   return fonte.replace(/(\d+)px/, (_, n) => `${n < 34 ? Math.round(34 - (34 - n) * 0.4) : n}px`)
 }
 
-function texto1(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, fonte: string, cor: string, alinhar: CanvasTextAlign = 'center', larguraMax?: number) {
+export function texto1(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, fonte: string, cor: string, alinhar: CanvasTextAlign = 'center', larguraMax?: number) {
   ctx.font = legivel(fonte)
   // se a letra maior não couber, fica no tamanho original
   if (ctx.measureText(t).width > (larguraMax ?? ctx.canvas.width - 120)) ctx.font = fonte
@@ -398,7 +423,7 @@ function texto1(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, 
 }
 
 /** Rótulo pequeno ("TRECHO", "ESTOU LENDO"): versalete espaçado, igual em todos os modelos. */
-function rotulo(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, fonte: string, cor: string, alinhar: CanvasTextAlign = 'center', larguraMax?: number) {
+export function rotulo(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, fonte: string, cor: string, alinhar: CanvasTextAlign = 'center', larguraMax?: number) {
   const tam = Number(fonte.match(/(\d+)px/)?.[1] ?? 30)
   const menor = fonte.replace(/(\d+)px/, `${Math.round(tam * 0.86)}px`)
   const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
@@ -411,7 +436,7 @@ function rotulo(ctx: CanvasRenderingContext2D, t: string, x: number, y: number, 
 }
 
 /** Quebra com recuo nas primeiras linhas (para a letra capitular). */
-function quebrarComRecuo(ctx: CanvasRenderingContext2D, texto: string, largura: number, recuo: number, linhasComRecuo: number): string[] {
+export function quebrarComRecuo(ctx: CanvasRenderingContext2D, texto: string, largura: number, recuo: number, linhasComRecuo: number): string[] {
   const linhas: string[] = []
   let linha = ''
   for (const p of texto.trim().split(/\s+/).filter(Boolean)) {
@@ -437,15 +462,15 @@ async function fonteDeMao(): Promise<string> {
 }
 
 // Versão "Cor do livro": o fundo usa a cor da capa. Vale só durante um desenho.
-let palLivro: Pal | null = null
+export let palLivro: Pal | null = null
 
-function desenharLogo(ctx: CanvasRenderingContext2D, img: HTMLImageElement, cx: number, y: number, largura: number) {
+export function desenharLogo(ctx: CanvasRenderingContext2D, img: HTMLImageElement, cx: number, y: number, largura: number) {
   const altura = largura * (img.height / img.width)
   ctx.drawImage(img, cx - largura / 2, y, largura, altura)
   return altura
 }
 
-function desenharLogoAltura(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, altura: number, alinhar: 'esq' | 'centro' | 'dir' = 'centro') {
+export function desenharLogoAltura(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, altura: number, alinhar: 'esq' | 'centro' | 'dir' = 'centro') {
   const largura = altura * (img.width / img.height)
   const x0 = alinhar === 'esq' ? x : alinhar === 'dir' ? x - largura : x - largura / 2
   ctx.drawImage(img, x0, y, largura, altura)
@@ -453,7 +478,7 @@ function desenharLogoAltura(ctx: CanvasRenderingContext2D, img: HTMLImageElement
 }
 
 
-function ornamento(ctx: CanvasRenderingContext2D, cx: number, y: number, largura: number, cor = C.dourado) {
+export function ornamento(ctx: CanvasRenderingContext2D, cx: number, y: number, largura: number, cor = C.dourado) {
   ctx.save()
   ctx.strokeStyle = cor
   ctx.globalAlpha = 0.75
@@ -480,7 +505,7 @@ function moldura(ctx: CanvasRenderingContext2D, W: number, H: number, cor = C.do
   ctx.restore()
 }
 
-function retArredondado(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function retArredondado(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const raio = Math.max(0, Math.min(r, w / 2, h / 2))
   ctx.beginPath()
   ctx.moveTo(x + raio, y)
@@ -491,7 +516,7 @@ function retArredondado(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
   ctx.closePath()
 }
 
-function barra(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pct: number, fundo: string, cor: string) {
+export function barra(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, pct: number, fundo: string, cor: string) {
   ctx.fillStyle = fundo
   retArredondado(ctx, x, y, w, h, h / 2)
   ctx.fill()
@@ -526,13 +551,13 @@ function sombraEscura(ctx: CanvasRenderingContext2D, W: number, H: number, forte
 }
 
 // ---------- paletas das versões ----------
-interface Pal {
+export interface Pal {
   fundo: string; titulo: string; corpo: string; suave: string; fraco: string
   rotulo: string; destaque: string; logo: 'preto' | 'branco'; trilho: string; escuro: boolean
 }
 const ESCURA = { titulo: '#F6F1E3', corpo: '#F6F1E3', suave: 'rgba(246,241,227,0.72)', fraco: 'rgba(246,241,227,0.52)', rotulo: '#B8912F', destaque: '#B8912F', logo: 'branco' as const, trilho: 'rgba(246,241,227,0.15)', escuro: true }
 const CLARA = { titulo: '#1B2A4A', corpo: '#222222', suave: 'rgba(34,34,34,0.62)', fraco: 'rgba(34,34,34,0.5)', rotulo: '#8A6D2B', destaque: '#B8912F', logo: 'preto' as const, trilho: 'rgba(27,42,74,0.1)', escuro: false }
-const PAL: Record<'marinho' | 'preto' | 'bege' | 'folha' | 'branco', Pal> = {
+export const PAL: Record<'marinho' | 'preto' | 'bege' | 'folha' | 'branco', Pal> = {
   marinho: { fundo: '#1B2A4A', ...ESCURA },
   preto: { fundo: '#141414', ...ESCURA },
   bege: { fundo: '#F6F1E3', ...CLARA },
@@ -608,14 +633,14 @@ function fotoDesfocada(fonte: HTMLCanvasElement): HTMLCanvasElement {
 }
 const cacheDesfoque = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
 
-function cobrirFonte(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number) {
+export function cobrirFonte(ctx: CanvasRenderingContext2D, img: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number) {
   const r = Math.max(w / img.width, h / img.height)
   const dw = img.width * r, dh = img.height * r
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
 }
 
 /** Fundo desfocado da própria foto, cobrindo a área. */
-function fundoDesfocado(ctx: CanvasRenderingContext2D, img: HTMLImageElement, filtro: FiltroFoto, x: number, y: number, w: number, h: number) {
+export function fundoDesfocado(ctx: CanvasRenderingContext2D, img: HTMLImageElement, filtro: FiltroFoto, x: number, y: number, w: number, h: number) {
   const base = fotoPreparada(img, filtro)
   let pequena = cacheDesfoque.get(base)
   if (!pequena) { pequena = fotoDesfocada(base); cacheDesfoque.set(base, pequena) }
@@ -668,7 +693,7 @@ function desenharFoto(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: n
 }
 
 /** Capa do livro com cantos levemente arredondados e sombra. Devolve a largura usada. */
-function desenharCapa(ctx: CanvasRenderingContext2D, capa: HTMLImageElement, x: number, y: number, h: number, escuro = true, alinhar: 'esq' | 'centro' | 'dir' = 'centro') {
+export function desenharCapa(ctx: CanvasRenderingContext2D, capa: HTMLImageElement, x: number, y: number, h: number, escuro = true, alinhar: 'esq' | 'centro' | 'dir' = 'centro') {
   const prop = Math.min(0.78, Math.max(0.5, capa.width / capa.height))
   const w = Math.round(h * prop)
   const x0 = alinhar === 'esq' ? x : alinhar === 'dir' ? x - w : x - w / 2
@@ -700,13 +725,13 @@ function semFoto(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
 const CHAMA = new Path2D('M12 21c-3.6 0-6-2.4-6-5.6 0-3.3 2.4-5.2 3.6-7.9.4 1.6 1.2 2.6 2.2 3.2.2-2.8 1.4-5.2 3.6-7.2-.3 3.2 2.6 5.5 2.6 9.5 0 3.7-2.6 8-6 8z')
 
 /** Margens seguras: no story, o Instagram cobre o topo e a base com a interface. */
-function zonas(f: Formato, H: number) {
+export function zonas(f: Formato, H: number) {
   if (f === 'story') return { topo: H * 0.12, base: H * 0.86 }
   if (f === 'post') return { topo: H * 0.085, base: H * 0.915 }
   return { topo: H * 0.08, base: H * 0.92 }
 }
 
-function aspas(t: TipoTexto, texto: string) {
+export function aspas(t: TipoTexto, texto: string) {
   return t === 'trecho' ? entreAspas(texto) : texto.trim().replace(/^["“”]+|["“”]+$/g, '')
 }
 
@@ -768,7 +793,8 @@ export function limiteDeCaracteres(modelo: ModeloTexto, formato: Formato): numbe
   const base = formato === 'story' ? 380 : formato === 'post' ? 270 : 200
   const fator: Partial<Record<ModeloTexto, number>> = {
     polaroid: 0.55, debate: 0.8, noturno: 0.85,
-    'foto-faixa': 0.62, 'foto-dividida': 0.5, 'foto-moldura': 0.5, 'foto-destaque': 0.5, 'capa-livro': 0.7, editorial: 0.9, 'marca-texto': 0.75, 'post-it': 0.6
+    'foto-faixa': 0.62, 'foto-dividida': 0.5, 'foto-moldura': 0.5, 'foto-destaque': 0.5, 'capa-livro': 0.7, editorial: 0.9, 'marca-texto': 0.75, 'post-it': 0.6,
+    iluminura: 0.7, vitral: 0.5, ceu: 0.75, cartaz: 0.5, carta: 0.65, azulejo: 0.6
   }
   return Math.round(base * (fator[modelo] ?? 1))
 }
@@ -780,6 +806,7 @@ async function desenharTextoModelo(canvas: HTMLCanvasElement, modelo: ModeloText
   canvas.height = H
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, W, H)
+  if ((ILUSTRADOS_TEXTO as string[]).includes(modelo)) return desenharTextoIlustrado(ctx, modelo as IlustradoTexto, formato, d)
   const z = zonas(formato, H)
   const v = d.versao ?? 0
   const aj = d.ajuste ?? AJUSTE_PADRAO
@@ -1476,6 +1503,7 @@ export async function desenharLeitura(canvas: HTMLCanvasElement, modelo: ModeloL
   const cp = d.mostrarCapa === false ? null : d.capa
   const porFormato = (story: number, post: number, quadrado: number) => (formato === 'story' ? story : formato === 'post' ? post : quadrado)
   palLivro = d.corLivro ? { fundo: d.corLivro, ...ESCURA } : null
+  if ((ILUSTRADOS_LEITURA as string[]).includes(modelo)) return desenharLeituraIlustrada(ctx, modelo as IlustradoLeitura, formato, d)
 
   if (modelo === 'comecei') {
     // Início do ciclo: a capa grande e as primeiras páginas pela frente.

@@ -29,14 +29,24 @@ function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number, 
   return linhas.map((l) => cortar(ctx, l, largura))
 }
 
+/** "Manso e humilde: o coração de…" vira "Manso e humilde": melhor que cortar no meio. */
+function tituloQueCabe(ctx: CanvasRenderingContext2D, titulo: string, largura: number) {
+  if (ctx.measureText(titulo).width <= largura) return titulo
+  const curto = titulo.split(/\s*[:–—]\s+|\s+-\s+/)[0]
+  return curto.length >= 3 ? curto : titulo
+}
+
 export async function desenharRetrospectiva(canvas: HTMLCanvasElement, r: ResumoAno, nome: string) {
   await usarFonte('garamond')
   await Promise.all(['400', '600'].map((p) => document.fonts.load(`${p} 40px ${SANS}`))).catch(() => {})
   const comLimite = (src: string) => Promise.race<HTMLImageElement | null>([
     carregarImagem(src).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 8000))
   ])
-  const livros = r.livros.slice(0, 8)
-  const [marca, ...capas] = await Promise.all([comLimite('/logo/horizontal-branco.png'), ...livros.map((l) => (l.capa ? comLimite(l.capa) : null))])
+  // Com 5 ou mais livros além do atual, a capa dele desce para o "Lendo agora"
+  const atual = r.lendoAgora
+  const atualEmbaixo = !!atual && r.livros.length >= 6
+  const livros = r.livros.filter((l) => !atualEmbaixo || l.id !== atual?.id).slice(0, 8)
+  const [marca, capaAtual, ...capas] = await Promise.all([comLimite('/logo/horizontal-branco.png'), atualEmbaixo && atual?.capa ? comLimite(atual.capa) : null, ...livros.map((l) => (l.capa ? comLimite(l.capa) : null))])
 
   canvas.width = W
   canvas.height = H
@@ -89,7 +99,6 @@ export async function desenharRetrospectiva(canvas: HTMLCanvasElement, r: Resumo
   // em 2 x 2 (com 4, o emblema do clube ocupa a vaga). Nos demais casos, uma
   // grade de até 4 por linha, no maior tamanho que couber.
   const n = livros.length
-  const atual = r.lendoAgora
   const areaH = atual ? 680 : 800
   const vao = 28
   const yCapas = 550
@@ -169,19 +178,29 @@ export async function desenharRetrospectiva(canvas: HTMLCanvasElement, r: Resumo
     y += atual ? 135 : 145
     texto('Livro do ano', M, y, `400 34px ${SANS}`, '#D9B85C')
     ctx.font = `500 62px ${SERIFA}`
-    quebrar(ctx, r.livroDoAno.titulo, W - 2 * M, 1).forEach((t, i) => texto(t, M, y + 70 + i * 68, `500 62px ${SERIFA}`, '#F6F1E3'))
+    texto(tituloQueCabe(ctx, r.livroDoAno.titulo, W - 2 * M), M, y + 70, `500 62px ${SERIFA}`, '#F6F1E3')
   }
   if (atual) {
     y += 150
-    texto('Lendo agora', M, y, `400 34px ${SANS}`, '#D9B85C')
-    texto(atual.titulo, M, y + 66, `500 56px ${SERIFA}`, '#F6F1E3', W - 2 * M - 130)
+    let x = M
+    if (atualEmbaixo && capaAtual) {
+      const w = 92
+      const h = 138
+      const k = Math.max(w / capaAtual.width, h / capaAtual.height)
+      ctx.drawImage(capaAtual, (capaAtual.width - w / k) / 2, (capaAtual.height - h / k) / 2, w / k, h / k, M, y - 34, w, h)
+      x = M + w + 28
+    }
+    const fim = W - M
+    texto('Lendo agora', x, y, `400 34px ${SANS}`, '#D9B85C')
+    ctx.font = `500 56px ${SERIFA}`
+    texto(tituloQueCabe(ctx, atual.titulo, fim - x - 130), x, y + 66, `500 56px ${SERIFA}`, '#F6F1E3', fim - x - 130)
     ctx.textAlign = 'right'
     texto(`${atual.pct}%`, W - M, y + 66, `600 44px ${SANS}`, '#E6C873')
     ctx.textAlign = 'left'
     ctx.fillStyle = 'rgba(246,241,227,.2)'
-    barra(M, y + 92, W - 2 * M, 12, 6)
+    barra(x, y + 92, fim - x, 12, 6)
     ctx.fillStyle = '#D9B85C'
-    barra(M, y + 92, Math.max(12, (W - 2 * M) * atual.pct / 100), 12, 6)
+    barra(x, y + 92, Math.max(12, (fim - x) * atual.pct / 100), 12, 6)
   }
   if (marca) {
     const h = 72

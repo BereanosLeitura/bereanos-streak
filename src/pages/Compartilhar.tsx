@@ -323,6 +323,20 @@ export default function Compartilhar({ perfil, livro, preCarga }: Props) {
           : ''
       case 'hoje':
         return `Hoje li ${contar(leitura.paginasHoje, 'página', 'páginas')}${nomeLivro ? ` de ${nomeLivro}` : ''}. Uma página por vez, com o Clube do Livro Bereanos.`
+      case 'trilha':
+        return leitura.pct >= 100
+          ? `Cheguei ao topo: terminei${de}. ${livro.paginas_totais} páginas com o Clube do Livro Bereanos.`
+          : `Subindo página a página: estou na ${leitura.paginasLivro} de ${livro.paginas_totais}${nomeLivro ? `, lendo ${nomeLivro}` : ''}. Clube do Livro Bereanos.`
+      case 'vela':
+        return leitura.pct >= 100
+          ? `Da primeira à última página${nomeLivro ? ` de ${nomeLivro}` : ''}. Clube do Livro Bereanos.`
+          : `Lendo à luz da vela${nomeLivro ? `: ${nomeLivro}` : ''}. ${contar(livro.paginas_totais - leitura.paginasLivro, 'página falta', 'páginas faltam')}. Clube do Livro Bereanos.`
+      case 'passaporte':
+        return `Meu passaporte de leitura${nomeLivro ? `. Destino: ${nomeLivro}` : ''}. Página ${leitura.paginasLivro} de ${livro.paginas_totais}, com o Clube do Livro Bereanos.`
+      case 'cinema':
+        return `${leitura.pct >= 100 ? 'Sessão encerrada' : 'Em cartaz na minha estante'}${nomeLivro ? `: ${nomeLivro}` : ''}. Clube do Livro Bereanos.`
+      case 'constelacao':
+        return `Uma estrela a cada página: já li ${leitura.pct}%${nomeLivro ? ` de ${nomeLivro}` : ''}. Clube do Livro Bereanos.`
       case 'terminei':
         return `Terminei de ler${nomeLivro ? ` ${nomeLivro}` : ' mais um livro'}. ${livro.paginas_totais} páginas com o Clube do Livro Bereanos.`
       default:
