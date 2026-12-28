@@ -5,6 +5,7 @@ import { useAviso } from '../components/Toast'
 import Icone from '../components/Icone'
 import { chaveDia, contar, maiorSequencia, paginasEquivalentes } from '../lib/estatisticas'
 import { useContagem } from '../lib/preferencias'
+import { anoDaRetrospectiva } from '../lib/retrospectiva'
 import { buscarConclusoes } from '../lib/pendentes'
 import { canvasParaArquivo, carregarImagem, desenharEstante, desenharLeitura, VERSOES_ESTANTE, type Formato, type LivroEstante } from '../lib/cartoes'
 
@@ -17,7 +18,7 @@ interface LivroClube { id: string; titulo: string; autor: string | null; capa_ur
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
-export default function Ano({ perfil, onVoltar }: { perfil: Perfil; onVoltar: () => void }) {
+export default function Ano({ perfil, onVoltar, onRetrospectiva }: { perfil: Perfil; onVoltar: () => void; onRetrospectiva: () => void }) {
   const ano = new Date().getFullYear()
   const [regs, setRegs] = useState<Reg[] | null>(null)
   const [notas, setNotas] = useState<Nota[]>([])
@@ -203,6 +204,7 @@ export default function Ano({ perfil, onVoltar }: { perfil: Perfil; onVoltar: ()
         </button>
         <p className="text-sm font-semibold text-dourado-escuro dark:text-dourado mt-4">Retrospectiva</p>
         <h1 className="font-serif text-[34px] leading-tight text-marinho dark:text-bege">Seu ano de leitura, {ano}</h1>
+        {anoDaRetrospectiva() !== null && <button onClick={onRetrospectiva} className="botao-secundario mt-4">Ver a Retrospectiva {anoDaRetrospectiva()} em telas</button>}
 
         {!d && <div className="space-y-4 mt-6"><div className="esqueleto h-40" /><div className="esqueleto h-32" /></div>}
         {d && d.paginas === 0 && <p className="cartao p-5 mt-6 legenda">Ainda não há leitura registrada em {ano}. A retrospectiva aparece com os primeiros registros.</p>}

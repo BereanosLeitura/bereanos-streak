@@ -19,6 +19,7 @@ import InstalarApp from '../components/InstalarApp'
 import SobreLivro from '../components/SobreLivro'
 import { ICONE_CONQUISTA } from '../lib/conquistas'
 import Avatar from '../components/Avatar'
+import CartaoRetrospectiva from '../components/CartaoRetrospectiva'
 import Icone, { type NomeIcone } from '../components/Icone'
 import type { PreCarga } from './Compartilhar'
 import { GraficoRitmo } from '../components/Graficos'
@@ -67,7 +68,7 @@ interface NotaMural {
   nome: string
 }
 
-export type Destino = 'registrar' | 'notas' | 'mural' | 'perfil' | 'metas' | 'compartilhar' | 'foco' | 'perguntas-encontro' | 'panorama' | 'aplicar' | 'encontro' | 'indicacoes'
+export type Destino = 'registrar' | 'notas' | 'mural' | 'perfil' | 'metas' | 'compartilhar' | 'foco' | 'perguntas-encontro' | 'panorama' | 'aplicar' | 'encontro' | 'indicacoes' | 'retrospectiva'
 
 interface Props {
   perfil: Perfil
@@ -627,6 +628,7 @@ export default function Inicio({ perfil, livro, onIr, onPerfilAtualizado, onCont
       </header>
 
       <main className="px-5 space-y-5 max-w-md mx-auto">
+        <CartaoRetrospectiva perfil={perfil} onAbrir={() => onIr('retrospectiva')} />
         {aniversariantes.length > 0 && (
           <section className="cartao px-4 py-3.5 flex items-start gap-3 border-dourado/40">
             <span className="w-9 h-9 rounded-full bg-dourado/15 text-dourado-escuro dark:text-dourado flex items-center justify-center shrink-0">

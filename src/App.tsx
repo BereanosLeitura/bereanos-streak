@@ -47,6 +47,7 @@ const Panorama = sobDemanda(() => import('./pages/Panorama'))
 const Encontro = sobDemanda(() => import('./pages/Encontro'))
 const Indicacoes = sobDemanda(() => import('./pages/Indicacoes'))
 const Ano = sobDemanda(() => import('./pages/Ano'))
+const Retrospectiva = sobDemanda(() => import('./pages/Retrospectiva'))
 const Metricas = sobDemanda(() => import('./pages/Metricas'))
 const Memoria = sobDemanda(() => import('./pages/Memoria'))
 const AceitarConvite = sobDemanda(() => import('./pages/AceitarConvite'))
@@ -65,7 +66,7 @@ function gravarCache(chave: string, valor: unknown) {
 
 const ABAS_PRINCIPAIS: Aba[] = ['inicio', 'foco', 'registrar', 'notas', 'compartilhar']
 
-type Aba = 'inicio' | 'foco' | 'registrar' | 'notas' | 'compartilhar' | 'metas' | 'perfil' | 'admin' | 'livro' | 'panorama' | 'encontro' | 'indicacoes' | 'ano' | 'metricas' | 'memoria'
+type Aba = 'inicio' | 'foco' | 'registrar' | 'notas' | 'compartilhar' | 'metas' | 'perfil' | 'admin' | 'livro' | 'panorama' | 'encontro' | 'indicacoes' | 'ano' | 'retrospectiva' | 'metricas' | 'memoria'
 
 export default function App() {
   return (
@@ -447,7 +448,8 @@ function Aplicativo() {
         {aba === 'encontro' && (
           <Encontro perfil={perfil} livro={livroEncontro ?? livro} onVoltar={voltar} rotuloVoltar={rotuloVoltar} />
         )}
-        {aba === 'ano' && <Ano perfil={perfil} onVoltar={voltar} />}
+        {aba === 'ano' && <Ano perfil={perfil} onVoltar={voltar} onRetrospectiva={() => abrir('retrospectiva')} />}
+        {aba === 'retrospectiva' && <Retrospectiva perfil={perfil} onFechar={voltar} />}
         {aba === 'memoria' && (
           <Memoria
             onVoltar={voltar}

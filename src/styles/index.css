@@ -335,7 +335,31 @@ html.sem-efeitos .brilho-faixa::after,
 html.sem-efeitos .faiscas,
 html.sem-efeitos .borda-luz::before,
 html.sem-efeitos .chuva-faiscas { display: none !important; }
-html.sem-efeitos .brilho-capa { animation: none !important; }
+html.sem-efeitos .brilho-capa,
+html.sem-efeitos .retro-fita,
+html.sem-efeitos .retro-mural { animation: none !important; }
+
+/* Retrospectiva: tempo de cada tela e barras dos meses */
+.retro-anda { animation: retro-anda linear both; }
+.retro-cresce { transform-origin: left; animation: retro-anda .8s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes retro-anda { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* a fita desce do alto da tela e fica balançando de leve, presa em cima */
+.retro-fita { position: relative; transform-origin: 50% 0; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); animation: retro-fita-desce 1.1s cubic-bezier(.2, .8, .2, 1) .25s both, retro-balanca 5.5s ease-in-out 1.35s infinite; }
+@keyframes retro-fita-desce { from { transform: translateY(-105%); } to { transform: none; } }
+@keyframes retro-balanca { 0%, 100% { transform: none; } 25% { transform: rotate(1.3deg); } 75% { transform: rotate(-1.3deg); } }
+.retro-mural { transform: translateX(-50%) rotate(-9deg); animation: retro-mural 26s ease-in-out infinite alternate; }
+@keyframes retro-mural { from { transform: translateX(-50%) rotate(-9deg); } to { transform: translate(-50%, -70px) rotate(-9deg); } }
+/* capas: abrem em leque no Início, pousam na estante e viram no livro do ano */
+.retro-leque { transform: rotate(var(--giro)); animation: retro-leque .8s cubic-bezier(.2, 1.2, .3, 1) both; }
+@keyframes retro-leque { from { opacity: 0; transform: translateY(14px) rotate(0deg); } to { opacity: 1; transform: rotate(var(--giro)); } }
+.retro-pousa { animation: retro-pousa .65s cubic-bezier(.3, 1.25, .5, 1) both; }
+@keyframes retro-pousa { from { opacity: 0; transform: translateY(-34px) rotate(-4deg); } to { opacity: 1; transform: none; } }
+.retro-selo { animation: retro-selo .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes retro-selo { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+.retro-vira { animation: retro-vira 1s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes retro-vira { from { opacity: 0; transform: perspective(900px) rotateY(-55deg) scale(.9); } to { opacity: 1; transform: perspective(900px) rotateY(0) scale(1); } }
+.retro-vira::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 244, 214, .5) 50%, transparent 65%); transform: translateX(-100%); animation: retro-reflexo 1.3s ease-in-out .9s 1 both; }
+@keyframes retro-reflexo { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* Foco: guia de respiração na pausa (4 s inspirando, 4 s soltando o ar) */
 @keyframes respirar { 0%, 100% { transform: scale(.72); opacity: .5; } 50% { transform: scale(1); opacity: 1; } }
